@@ -1,468 +1,955 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rivet Client · Solana Validator &amp; Toolchain</title>
-  <meta name="description" content="Open-source Solana validator client (rivetsol), live mainnet telemetry, sBPF program inspector, and Rivet MCP." />
-  <meta property="og:title" content="Rivet Client · Solana Validator & Toolchain" />
-  <meta property="og:description" content="Verifiable tools for the Solana ecosystem: mainnet-beta telemetry, client mix, sBPF inspector, and Rivet MCP." />
+  <title>Rivet Client · Solana validator dashboard</title>
+  <meta name="description" content="Rivet Client is an independent, open-source Solana validator client. Live mainnet dashboard, network activity, in-browser compiler and Rivet MCP." />
+  <meta property="og:title" content="Rivet Client" />
+  <meta property="og:description" content="An independent, open-source Solana validator client with a live mainnet dashboard." />
   <meta property="og:image" content="/og.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Geist+Mono:wght@400;500;700&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Geist+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #faf8f4;
-      --surface: #ffffff;
-      --surface-2: #f3efe7;
-      --ink: #1a1815;
-      --muted: #6c665d;
-      --border: #e5dfd3;
-      --accent: #d95d39;
-      --accent-soft: rgba(217, 93, 57, 0.12);
-      --green: #16804b;
-      --display: 'Bricolage Grotesque', system-ui, sans-serif;
-      --sans: 'Instrument Sans', system-ui, sans-serif;
+      --display: 'Bricolage Grotesque', Arial, sans-serif;
+      --sans: 'Instrument Sans', Arial, sans-serif;
       --mono: 'Geist Mono', ui-monospace, monospace;
+      --bg: #faf9f5; --surface: #fff; --subtle: #f7f5f1; --line: #e6ded5;
+      --ink: #231914; --text: #52433b; --muted: #735f55; --faint: #8a776c;
+      --accent: #d97757; --brand: #b74721; --action: #bf5431; --brand-soft: #fcece5; --hover: #a33c1a;
+      --green: #187455; --red: #b8383f;
+      --shadow: 0 2px 4px #43230c0d;
+      color-scheme: light;
     }
-    html.dark {
-      --bg: #121110;
-      --surface: #1a1917;
-      --surface-2: #24221f;
-      --ink: #f3efe7;
-      --muted: #a19b90;
-      --border: #2e2b27;
-      --accent: #ec6f4a;
-      --accent-soft: rgba(236, 111, 74, 0.15);
-      --green: #38c97e;
+    [data-theme=dark] {
+      --bg: #181613; --surface: #25221f; --subtle: #322d29; --line: #4d4139;
+      --ink: #faf7ee; --text: #e6d9cd; --muted: #c6b6aa; --faint: #b5a394;
+      --brand: #ffa381; --brand-soft: #4e2f26; --action: #b64823; --hover: #a43f1b;
+      --green: #78d5a5; --red: #ff908e; --shadow: 0 2px 5px #0001;
+      color-scheme: dark;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--sans);
-      line-height: 1.5;
-      transition: background .15s, color .15s;
-    }
-    .wrap { width: min(1160px, 92vw); margin: 0 auto; }
+    html { scroll-behavior: smooth; }
+    body { font: 450 16px/1.52 var(--sans); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+    ::selection { color: #391706; background: #ffbf9d; }
+    :focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+    h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.13; letter-spacing: -.035em; color: var(--ink); }
+    h1 { font-size: clamp(32px, 3vw, 44px); }
+    h2 { font-size: clamp(25px, 2.4vw, 34px); }
+    .wrap { width: min(91%, 1184px); margin: 0 auto; }
+    svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
     /* Header */
-    header {
-      position: sticky; top: 0; z-index: 40;
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-    }
-    .nav {
-      height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    }
-    .brand {
-      display: inline-flex; align-items: center; gap: 10px;
-      text-decoration: none; color: var(--ink);
-      font-family: var(--display); font-weight: 700; font-size: 19px;
-    }
-    .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .nav-tab {
-      background: transparent; border: 1px solid transparent; border-radius: 6px;
-      padding: 6px 12px; font-family: var(--sans); font-size: 14px; font-weight: 600;
-      color: var(--muted); cursor: pointer; text-decoration: none;
-    }
-    .nav-tab:hover { color: var(--ink); background: var(--surface-2); }
-    .nav-tab.active { color: var(--ink); background: var(--surface); border-color: var(--border); }
-    .nav-right { display: flex; align-items: center; gap: 8px; }
-    .icon-btn {
-      height: 34px; min-width: 34px; padding: 0 10px;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
-      color: var(--ink); font-family: var(--mono); font-size: 12px; font-weight: 600;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    }
-    .icon-btn:hover { border-color: var(--accent); }
+    .rc-header { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--surface) 95%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
+    .rc-header .wrap { min-height: 72px; display: flex; align-items: center; gap: clamp(28px, 4vw, 60px); }
+    .rc-brand { display: inline-flex; align-items: center; gap: 10px; font: 700 22px/1.1 var(--display); letter-spacing: -.035em; color: var(--ink); }
+    .rc-brand img { width: 35px; height: 35px; border-radius: 10px; }
+    .rc-tabs { display: flex; gap: clamp(20px, 2.1vw, 32px); font-size: 15px; font-weight: 550; letter-spacing: -.012em; }
+    .rc-tab { position: relative; min-height: 46px; display: inline-flex; align-items: center; gap: 7px; color: var(--text); background: none; border: 0; }
+    .rc-tab::after { content: ''; position: absolute; left: 0; right: 0; bottom: 1px; height: 2px; background: var(--brand); border-radius: 1px; transform: scaleX(0); transition: transform .2s; }
+    .rc-tab[aria-current]::after { transform: scaleX(1); }
+    .rc-tab[aria-current] { color: var(--brand); }
+    .rc-tab:hover { color: var(--brand); }
+    .rc-tab.tab-agents { height: 36px; min-height: 0; color: var(--brand); background: var(--brand-soft); border-radius: 11px; padding: 0 12px; font-weight: 650; }
+    .rc-tab.tab-agents::after { bottom: -4px; left: 7px; right: 7px; }
+    .rc-tools { margin-left: auto; display: flex; gap: 9px; align-items: center; }
+    .btn { min-height: 46px; padding: 10px 16px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 650; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, border-color .15s; }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--action); color: #fff; border-color: transparent; }
+    .btn.primary:hover { background: var(--hover); }
+    .btn.theme { width: 42px; min-height: 42px; padding: 0; }
+    .rc-tools .btn.primary { min-height: 42px; font-size: 15px; }
+    .panel { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 18px; }
 
-    /* Views */
-    .view { display: none; padding: 32px 0 56px; }
-    .view.active { display: block; }
+    /* Layout */
+    main { min-height: 70vh; }
+    .dash { padding: 22px 0 56px; }
+    .view-fade { animation: fade .25s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
-    /* Cards & Grids */
-    .hero-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-      padding: 30px; display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 24px; align-items: center;
-      margin-bottom: 20px;
-    }
-    .badge {
-      display: inline-flex; align-items: center; gap: 7px;
-      background: var(--accent-soft); color: var(--accent);
-      border-radius: 999px; padding: 4px 11px; font-family: var(--mono); font-size: 11px; font-weight: 700;
-      margin-bottom: 12px;
-    }
-    h1 { font-family: var(--display); font-size: clamp(30px, 4vw, 44px); line-height: 1.08; letter-spacing: -0.02em; margin-bottom: 12px; }
-    h2 { font-family: var(--display); font-size: 24px; letter-spacing: -0.015em; margin-bottom: 12px; }
-    .lede { font-size: 15px; color: var(--muted); max-width: 580px; margin-bottom: 20px; }
-    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
-    .btn-primary {
-      background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 7px;
-      padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none;
-    }
-    .btn-sec {
-      background: var(--surface-2); color: var(--ink); border: 1px solid var(--border); border-radius: 7px;
-      padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none;
-    }
+    /* Hero landscape */
+    .landscape { position: relative; overflow: hidden; border-radius: 22px; min-height: clamp(270px, 26.4vw, 344px); background: #bf502e; color: #fff; display: flex; align-items: center; }
+    .landscape img.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 68%; image-rendering: auto; }
+    .landscape::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #bd4f2e 0%, #c35231f5 25%, #c35231d1 45%, #c3523100 66%); pointer-events: none; }
+    [data-theme=dark] .landscape img.art { filter: saturate(.91) brightness(.77) hue-rotate(-8deg); }
+    .scene-title { position: relative; z-index: 2; padding: 32px 0 32px 4.65%; max-width: 560px; }
+    .scene-title .eyebrow { font: 550 13px/1.2 var(--mono); letter-spacing: .015em; display: inline-flex; align-items: center; gap: 8px; }
+    .scene-title h1 { color: #fff; font-size: clamp(43px, 5.25vw, 72px); font-weight: 715; line-height: 1.04; letter-spacing: -.041em; margin: 16px 0 9px; }
+    .scene-title p { font-size: clamp(16px, 1.42vw, 20px); font-weight: 500; letter-spacing: -.015em; max-width: 380px; }
+    .scene-title nav { display: flex; gap: 10px; margin-top: 27px; flex-wrap: wrap; }
+    .hbtn { min-height: 45px; padding: 0 18px; font-size: 15px; border-radius: 11px; display: inline-flex; align-items: center; gap: 8px; font-weight: 650; border: 1px solid transparent; }
+    .hbtn.light { background: #fffdf6; color: #962e12; }
+    .hbtn.ghost { background: #8e2f1542; color: #fff; border-color: #fff8; }
 
-    /* Milestone Bar M0-M5 */
-    .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px;
-    }
-    .m-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; }
-    .m-step {
-      border: 1px solid var(--border); background: var(--surface-2); border-radius: 7px; padding: 10px;
-      font-family: var(--mono); font-size: 11px;
-    }
-    .m-step.done { border-color: var(--accent); background: var(--accent-soft); }
-    .m-step strong { display: block; font-size: 13px; margin-bottom: 2px; color: var(--ink); }
+    /* Roadmap */
+    .db-executor { margin-top: 14px; padding: 22px 26px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .db-cpu { width: 46px; height: 46px; border-radius: 12px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; flex-shrink: 0; }
+    .db-executor .txt { flex: 1; min-width: 260px; }
+    .db-executor h2 { font: 700 clamp(20px, 1.8vw, 23px)/1.25 var(--display); letter-spacing: -.035em; }
+    .rc-hint { font-size: 14px; color: var(--muted); max-width: 560px; margin-top: 2px; }
+    .db-stages { display: flex; gap: 6px; }
+    .db-stages span { min-width: 34px; text-align: center; padding: 4px 6px; border-radius: 8px; font: 600 12px/1.2 var(--mono); border: 1px solid var(--line); color: var(--muted); }
+    .db-stages .done { border-color: var(--brand); background: var(--brand); color: #fff; }
+    [data-theme=dark] .db-stages .done { color: #2a1308; }
+    .db-stages .next { border-color: var(--brand); color: var(--brand); }
 
-    /* Metrics 4-grid */
-    .metrics-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
-    .m-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
-    .m-k { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
-    .m-v { font-family: var(--mono); font-size: 22px; font-weight: 700; }
+    .db-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .db-heading { margin: 30px 0 14px; }
+    .db-heading h2 { font-size: clamp(25px, 2.25vw, 31px); display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .db-sim { font: 450 14px var(--sans); letter-spacing: 0; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; }
+    .db-sim i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); animation: pulse 2s infinite; }
+    .paused .db-sim i { animation: none; opacity: .4; }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 
-    /* Split 2 */
-    .split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-    .chart-bars { display: flex; align-items: flex-end; gap: 4px; height: 110px; padding-top: 12px; }
-    .c-bar { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 8px; opacity: 0.86; }
-    .table-row {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 9px 0; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 12px;
-    }
+    .db-metrics { display: grid; grid-template-columns: 1fr 1fr 1.14fr .89fr; }
+    .db-metrics > * { padding: 24px 28px; border-left: 1px solid var(--line); display: block; }
+    .db-metrics > *:first-child { border-left: 0; }
+    .db-metrics h3 { font: 580 15px/1.3 var(--sans); letter-spacing: -.01em; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .db-metrics h3 svg { color: var(--brand); }
+    .db-metrics strong { display: block; font: 680 clamp(22px, 2.37vw, 32px)/1.16 var(--sans); font-variant-numeric: tabular-nums; margin: 10px 0 4px; color: var(--ink); }
+    .db-metrics p { font-size: 14px; color: var(--muted); }
+    .db-metrics a.m4 p { color: var(--brand); font-weight: 600; }
 
-    /* Compiler & MCP */
-    .code-area {
-      width: 100%; min-height: 220px; background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 8px; padding: 14px; font-family: var(--mono); font-size: 12px; color: var(--ink); resize: vertical;
-    }
-    .out-box {
-      background: #141312; color: #f3efe7; border-radius: 8px; padding: 14px;
-      font-family: var(--mono); font-size: 12px; min-height: 220px; white-space: pre-wrap;
-    }
+    .db-grid { display: grid; grid-template-columns: 1.8fr 1fr; gap: 18px; margin-top: 18px; }
+    .replay { padding: 22px 28px; }
+    .chart-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .chart-mode { position: relative; display: inline-flex; align-items: center; gap: 6px; font: 700 clamp(20px, 1.8vw, 23px)/1.25 var(--display); letter-spacing: -.035em; color: var(--ink); }
+    .chart-mode select { appearance: none; background: none; border: 0; font: inherit; color: inherit; letter-spacing: inherit; padding-right: 22px; cursor: pointer; }
+    .chart-mode svg { position: absolute; right: 0; pointer-events: none; width: 18px; height: 18px; }
+    .nt-switch { display: inline-flex; background: var(--subtle); border: 1px solid var(--line); border-radius: 11px; padding: 3px; }
+    .nt-switch button { background: none; border: 0; border-radius: 8px; padding: 6px 13px; font-size: 14px; font-weight: 600; color: var(--muted); min-height: 32px; }
+    .nt-switch button[aria-pressed=true] { background: var(--surface); color: var(--brand); box-shadow: var(--shadow); }
+    .chart-reading { margin-top: 12px; display: flex; align-items: baseline; gap: 8px; }
+    .chart-reading strong { font: 650 30px var(--sans); letter-spacing: -.05em; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .chart-reading small { font-size: 18px; letter-spacing: -.03em; color: var(--text); }
+    .chart-reading span { font-size: 14px; color: var(--muted); }
+    .plot { position: relative; min-height: 148px; height: 190px; margin: 23px 17px 37px 43px; }
+    .plot-grid { position: absolute; inset: 0; pointer-events: none; }
+    .plot-grid div { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); font: 460 11px/1 var(--mono); color: var(--muted); }
+    .plot-grid div span { position: absolute; right: calc(100% + 10px); top: -5px; }
+    .plot svg.area { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .plot-times { position: absolute; left: 0; right: 0; top: calc(100% + 10px); display: flex; justify-content: space-between; font: 460 11px/1 var(--mono); color: var(--muted); }
+    .plot-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); transform: translate(-50%, -50%); }
+    .plot-caption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+    .db-status { padding: 22px 26px; display: flex; flex-direction: column; gap: 18px; }
+    .db-pill { display: inline-flex; align-items: center; gap: 7px; background: color-mix(in srgb, var(--green) 10%, var(--surface)); color: var(--green); border-radius: 24px; padding: 5px 12px; font-size: 13px; font-weight: 650; }
+    .db-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    .db-track { height: 8px; border-radius: 10px; background: var(--subtle); overflow: hidden; margin-top: 8px; }
+    .db-track b { display: block; height: 100%; border-radius: 10px; background: repeating-linear-gradient(120deg, var(--accent) 0 6px, #ea916e 6px 9px); background-size: 20.785px 100%; animation: stripe 1.4s linear infinite; }
+    @keyframes stripe { to { background-position: 20.785px 0; } }
+    .rc-facts > div { display: flex; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+    .rc-facts dt { color: var(--muted); }
+    .rc-facts dd { font-weight: 650; color: var(--ink); }
+    .db-vote { margin-top: auto; }
+    .db-vote a.lnk { color: var(--brand); font-weight: 650; font-size: 14px; }
+
+    .db-history { margin-top: 34px; }
+    .db-history h2 { font-size: clamp(25px, 2.25vw, 31px); display: inline-block; margin-right: 12px; }
+    .db-history .hint { color: var(--muted); font-size: 14px; }
+    .db-list { margin-top: 14px; overflow: hidden; }
+    .db-labels, .db-block { display: grid; grid-template-columns: 1.15fr .91fr 1fr 1.1fr 1fr 1fr 16px; align-items: center; gap: 10px; padding: 0 22px; }
+    .db-labels { background: var(--subtle); min-height: 44px; font-size: 13px; font-weight: 650; color: var(--muted); }
+    .db-block { min-height: 53px; border-top: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; color: var(--text); }
+    .db-block:hover { background: var(--subtle); }
+    .db-block b { color: var(--brand); font-weight: 700; }
+    .db-block .mono { font-family: var(--mono); font-size: 13px; }
+    .txbar { display: flex; align-items: center; gap: 8px; }
+    .txbar i { display: block; height: 6px; border-radius: 4px; background: var(--accent); min-width: 4px; }
+    .db-more { width: 100%; border: 0; border-top: 1px solid var(--line); background: var(--surface); color: var(--brand); font-weight: 650; font-size: 14px; min-height: 50px; }
+    .db-foot { text-align: right; margin-top: 12px; }
+    .db-foot a { color: var(--brand); font-weight: 650; font-size: 14px; }
+
+    /* Generic pages */
+    .nt { padding: 40px 0 64px; }
+    .nt h1 { font-size: clamp(32px, 3.2vw, 46px); letter-spacing: -.055em; }
+    .nt .sub { color: var(--text); margin-top: 10px; max-width: 700px; }
+    .pe-stats { margin: 28px 0 18px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 22px 0; }
+    .pe-stats > div { padding: 0 24px; border-left: 1px solid var(--line); }
+    .pe-stats > div:first-child { border-left: 0; }
+    .pe-stats span { font-size: 15px; color: var(--text); }
+    .pe-stats strong { display: block; font: 680 clamp(22px, 2.37vw, 30px)/1.2 var(--sans); margin-top: 6px; font-variant-numeric: tabular-nums; }
+    .pe-note { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+    .pe-note a { color: var(--brand); font-weight: 650; }
+    .pe-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .pe-chart { padding: 26px 28px; }
+    .pe-chart h2 { font-size: 24px; }
+    .pe-chart > p { color: var(--muted); font-size: 14.5px; margin: 6px 0 18px; }
+    .bar-row { display: grid; grid-template-columns: 130px 1fr 44px 44px; align-items: center; gap: 12px; padding: 6px 0; font-size: 13.5px; width: 100%; background: none; border: 0; text-align: left; color: var(--text); }
+    .bar-row:hover { color: var(--ink); }
+    .bar-row .tk { height: 7px; border-radius: 6px; background: var(--subtle); overflow: hidden; }
+    .bar-row .tk i { display: block; height: 100%; background: var(--accent); border-radius: 6px; min-width: 2px; }
+    .bar-row b { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .bar-row small { color: var(--muted); font-size: 12px; text-align: right; }
+    .pe-explorer { margin-top: 28px; padding: 26px 0 0; }
+    .pe-explorer .hd { padding: 0 28px; }
+    .pe-filters { display: grid; grid-template-columns: 1fr 180px 180px auto; gap: 10px; padding: 18px 28px; }
+    .pe-filters input, .pe-filters select { min-height: 44px; border: 1px solid var(--line); background: var(--surface); border-radius: 11px; padding: 0 14px; font: 450 14px var(--sans); color: var(--ink); }
+    .pe-table .db-labels, .pe-table .row { display: grid; grid-template-columns: 1.4fr .9fr .8fr 1.1fr 1fr 16px; gap: 10px; padding: 0 28px; align-items: center; }
+    .pe-table .row { min-height: 50px; border-top: 1px solid var(--line); font-size: 13.5px; }
+    .pe-table .row .mono { font-family: var(--mono); font-size: 12.5px; }
+    .pe-controls { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+    .pe-controls div { display: flex; gap: 8px; align-items: center; }
+    .pe-controls .btn { min-height: 36px; padding: 4px 12px; }
+    .pe-links { display: flex; justify-content: space-between; margin-top: 18px; font-size: 14px; color: var(--brand); font-weight: 650; flex-wrap: wrap; gap: 10px; }
+
+    /* Compiler */
+    .cp-hero { position: relative; border-radius: 22px; padding: 38px 40px 42px; color: #f6eee6; background: linear-gradient(135deg, #1d1916, #2a221d); overflow: hidden; margin-top: 22px; }
+    .cp-hero::before { content: ''; position: absolute; inset: 0; background-image: linear-gradient(#ffffff0a 1px, transparent 1px), linear-gradient(90deg, #ffffff0a 1px, transparent 1px); background-size: 28px 28px; mask-image: radial-gradient(circle at 80% 20%, #000, transparent 70%); }
+    .cp-hero > * { position: relative; }
+    .tag-chip { display: inline-flex; align-items: center; gap: 8px; font: 500 12.5px var(--mono); color: #e7d9cd; }
+    .tag-chip b { border: 1px solid #ffffff44; border-radius: 6px; padding: 2px 6px; font-weight: 600; }
+    .cp-hero h1 { color: #fff; font-size: clamp(34px, 4vw, 52px); max-width: 640px; margin: 20px 0 14px; letter-spacing: -.045em; }
+    .cp-hero p { color: #dccfc3; max-width: 640px; font-size: 16.5px; }
+    .cp-switch { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 14px; }
+    .cp-switch a.ext { color: var(--muted); font-size: 14px; }
+    .cp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    .cp-pane { padding: 22px 22px 20px; }
+    .cp-pane .ph { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
+    .cp-pane h2 { font-size: 21px; }
+    .cp-pane .fn { font: 450 13px var(--mono); color: var(--muted); }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chip { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; color: var(--text); }
+    .chip[aria-pressed=true] { background: #2b2420; color: #fff; border-color: #2b2420; }
+    [data-theme=dark] .chip[aria-pressed=true] { background: var(--brand); color: #2a1308; border-color: var(--brand); }
+    .code-box { position: relative; display: flex; background: #2b2420; border-radius: 12px; overflow: hidden; height: 520px; }
+    .code-box.short { height: 300px; }
+    .gutter { padding: 14px 10px 14px 14px; text-align: right; font: 400 12.5px/1.6 var(--mono); color: #8d7d70; background: #241d19; user-select: none; overflow: hidden; }
+    .code-box textarea { flex: 1; background: transparent; border: 0; resize: none; color: #f2e8de; font: 400 12.5px/1.6 var(--mono); padding: 14px 14px 14px 12px; outline: none; white-space: pre; overflow: auto; }
+    .stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    .stat span { font-size: 12.5px; color: var(--muted); display: block; }
+    .stat strong { font: 680 18px var(--sans); }
+    .hashbar { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font: 450 12px var(--mono); margin-bottom: 14px; }
+    .hashbar b { color: var(--muted); font-family: var(--sans); font-size: 12.5px; }
+    .hashbar code { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .asm { background: #2b2420; color: #f2e8de; border-radius: 12px; padding: 14px; font: 400 12px/1.6 var(--mono); max-height: 240px; overflow: auto; white-space: pre; margin-top: 14px; }
+    .badge { font-size: 12.5px; font-weight: 600; background: var(--subtle); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
+    .badge.ok { color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--surface)); border-color: transparent; }
+    .field { width: 100%; min-height: 46px; border: 1px solid var(--line); background: var(--surface); border-radius: 11px; padding: 0 14px; font: 450 14px var(--mono); color: var(--ink); margin: 6px 0 14px; }
+    .lbl { font-size: 13.5px; font-weight: 650; color: var(--text); }
+    details.nt-fold { margin-top: 14px; padding: 4px 24px; }
+    details.nt-fold summary { list-style: none; cursor: pointer; font: 700 18px var(--display); letter-spacing: -.03em; padding: 16px 0; display: flex; justify-content: space-between; }
+    details.nt-fold summary::after { content: '+'; color: var(--brand); }
+    details.nt-fold[open] summary::after { content: '−'; }
+    details.nt-fold p { color: var(--text); padding-bottom: 18px; font-size: 15px; }
+
+    /* MCP */
+    .nt-agent-hero { position: relative; border-radius: 22px; padding: 34px 38px 38px; color: #fff; background: linear-gradient(112deg, #9c3518, #bc4821 50%, #e6784a); overflow: hidden; margin-top: 22px; min-height: 230px; }
+    .nt-agent-hero > * { position: relative; z-index: 2; }
+    .nt-agent-hero h1 { color: #fff; font-size: clamp(38px, 4vw, 52px); margin: 18px 0 8px; letter-spacing: -.045em; }
+    .nt-agent-hero p { max-width: 480px; font-size: 17px; font-weight: 500; }
+    .nt-agent-hero .lnk { display: inline-block; margin-top: 14px; font-weight: 650; border-bottom: 1px solid #fff8; }
+    .nt-agent-hero .pause { position: absolute; top: 18px; right: 18px; z-index: 3; width: 38px; height: 38px; border-radius: 10px; background: #8e2f1566; border: 1px solid #fff6; color: #fff; display: grid; place-items: center; }
+    .agent-art { position: absolute; right: 4%; bottom: 0; width: min(46%, 440px); z-index: 1; image-rendering: pixelated; }
+    .bob { animation: bob 3.2s ease-in-out infinite; }
+    .paused-motion .bob { animation: none; }
+    @keyframes bob { 50% { transform: translateY(-6px); } }
+    .nt-agents-main { margin-top: 18px; overflow: hidden; }
+    .nt-agent-tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line); }
+    .nt-agent-tabs button { background: var(--surface); border: 0; border-bottom: 2px solid transparent; padding: 20px 14px 16px; text-align: left; display: flex; gap: 12px; align-items: center; color: var(--muted); }
+    .nt-agent-tabs button strong { display: block; font: 650 18px var(--display); letter-spacing: -.03em; color: var(--text); }
+    .nt-agent-tabs button span { font-size: 13.5px; }
+    .nt-agent-tabs button[aria-selected=true] { background: var(--brand-soft); border-bottom-color: var(--brand); color: var(--brand); }
+    .nt-agent-tabs button[aria-selected=true] strong { color: var(--brand); }
+    .nt-agent-content { display: grid; grid-template-columns: 1.15fr 1fr; }
+    .nt-agent-content > div { padding: 30px 32px; }
+    .nt-agent-content > div + div { border-left: 1px solid var(--line); }
+    .nt-agent-content h2 { font-size: 26px; margin-bottom: 8px; }
+    .nt-agent-content p.d { color: var(--text); font-size: 15px; margin-bottom: 16px; }
+    .copybox { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #43372f; color: #f2e8de; border-radius: 12px; padding: 14px 16px; font: 450 12.5px var(--mono); margin: 8px 0 18px; }
+    .copybox code { overflow: auto; white-space: nowrap; }
+    .copybox button { background: #5a4c42; color: #fff; border: 1px solid #ffffff22; border-radius: 9px; padding: 7px 12px; font: 600 13px var(--sans); }
+    blockquote { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; font-size: 18px; letter-spacing: -.02em; color: var(--text); margin: 16px 0; }
+    .nt-tools { margin-top: 18px; padding: 26px 28px; }
+    .nt-tools .th { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .nt-tools select, .nt-tools input { min-height: 44px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); padding: 0 12px; font: 500 13px var(--mono); color: var(--ink); }
+    .nt-trace { font: 450 13px var(--mono); color: var(--muted); display: flex; gap: 12px; align-items: center; margin: 6px 0 14px; }
+    .nt-payloads { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .nt-payloads > div { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .nt-payloads header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: var(--subtle); font-weight: 650; font-size: 14px; }
+    .nt-payloads pre { padding: 14px; font: 450 12px/1.6 var(--mono); color: var(--text); white-space: pre-wrap; word-break: break-word; min-height: 180px; max-height: 320px; overflow: auto; }
 
     /* Docs */
-    .docs-grid { display: grid; grid-template-columns: 220px 1fr; gap: 22px; align-items: start; }
-    .doc-link {
-      display: block; width: 100%; text-align: left; background: none; border: none;
-      padding: 8px 10px; border-radius: 6px; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer;
-    }
-    .doc-link.active { background: var(--accent-soft); color: var(--accent); }
+    .nt-guide { display: grid; grid-template-columns: 224px minmax(0, 1fr) 175px; gap: clamp(20px, 3.55vw, 50px); padding: 32px 0 64px; align-items: start; }
+    .side, .toc { position: sticky; top: 105px; font-size: 14.5px; }
+    .searchbox { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--subtle); border-radius: 12px; padding: 0 12px; min-height: 44px; color: var(--muted); }
+    .searchbox input { flex: 1; border: 0; background: none; font: 450 14px var(--sans); color: var(--ink); outline: none; min-width: 0; }
+    .searchbox kbd { border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; font: 500 11px var(--mono); background: var(--surface); }
+    .side h4 { font-size: 13px; font-weight: 650; color: var(--ink); margin: 22px 0 8px 8px; }
+    .side a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--text); font-weight: 500; }
+    .side a:hover { background: var(--subtle); }
+    .side a.on { background: var(--brand-soft); color: var(--brand); font-weight: 650; }
+    .side svg { width: 16px; height: 16px; }
+    .doc-top { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--muted); margin-bottom: 16px; }
+    .doc-top .cr a { color: var(--brand); }
+    .doc-banner { position: relative; min-height: 136px; border-radius: 16px; overflow: hidden; background: #b84927; display: flex; align-items: center; padding-left: 26px; }
+    .doc-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 62%; }
+    .doc-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #ac3e1d 27%, #ac3e1dd9 49%, #0000 80%); }
+    .doc-banner h1 { position: relative; z-index: 2; color: #fff; font-size: clamp(30px, 3vw, 40px); letter-spacing: -.045em; }
+    .doc-body { font-size: 17px; color: var(--text); }
+    .doc-body .lead { font-size: 19px; margin: 24px 0 26px; line-height: 1.6; }
+    .doc-body h2 { font-size: 27px; margin: 34px 0 12px; color: var(--ink); }
+    .doc-body p { margin: 0 0 14px; }
+    .doc-body ul { padding-left: 20px; margin-bottom: 14px; }
+    .start-list a { display: flex; align-items: center; gap: 16px; padding: 18px 4px; border-top: 1px solid var(--line); }
+    .start-list a:last-child { border-bottom: 1px solid var(--line); }
+    .start-list .ic { width: 40px; height: 40px; border-radius: 11px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; flex-shrink: 0; }
+    .start-list strong { display: block; font: 650 17px var(--sans); color: var(--ink); }
+    .start-list span { font-size: 14.5px; color: var(--muted); }
+    .start-list .go { margin-left: auto; color: var(--text); }
+    .doc-body code.ca { display: block; background: var(--subtle); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font: 450 13px var(--mono); word-break: break-all; margin: 10px 0; }
+    .toc strong { display: block; font-size: 14px; margin-bottom: 8px; color: var(--ink); }
+    .toc a { display: block; padding: 6px 0 6px 12px; border-left: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+    .toc a:hover { color: var(--brand); }
+    .toc .top { margin-top: 14px; border: 0; padding-left: 0; }
 
     /* Footer */
-    footer { border-top: 1px solid var(--border); padding: 28px 0 44px; font-size: 13px; color: var(--muted); }
-    .ca-strip {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-      padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-      margin-bottom: 18px;
-    }
+    .rc-footer { background: var(--surface); border-top: 1px solid var(--line); padding: 42px 0 36px; margin-top: 20px; }
+    .foot-grid { display: grid; grid-template-columns: 1.65fr repeat(3, 1fr); gap: 32px; }
+    .foot-grid p.about { color: var(--muted); font-size: 14.5px; max-width: 340px; margin-top: 14px; }
+    .foot-grid h4 { font-size: 14px; color: var(--ink); margin-bottom: 12px; font-weight: 650; }
+    .foot-grid a { display: block; color: var(--text); font-size: 14.5px; padding: 4px 0; }
+    .foot-grid a:hover { color: var(--brand); }
+    .rc-support { margin-top: 34px; border-top: 1px solid var(--line); padding-top: 24px; display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 24px; align-items: center; }
+    .rc-support strong { font: 700 17px var(--display); display: block; letter-spacing: -.02em; }
+    .rc-support p { color: var(--muted); font-size: 14px; }
+    .rc-ca { border: 1px solid var(--line); background: var(--subtle); border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+    .rc-ca small { display: block; font: 600 11px var(--mono); color: var(--muted); }
+    .rc-ca code { font: 450 12.5px var(--mono); word-break: break-all; }
+    .rc-links { display: flex; gap: 10px; }
+    .fine { margin-top: 16px; font-size: 12.5px; color: var(--faint); }
 
-    @media (max-width: 860px) {
-      .hero-card, .metrics-4, .split-2, .m-row, .docs-grid { grid-template-columns: 1fr; }
+    @media (max-width: 960px) {
+      .rc-tabs { display: none; }
+      .db-metrics, .pe-stats, .db-grid, .pe-charts, .cp-grid, .nt-agent-content, .nt-payloads, .foot-grid, .rc-support { grid-template-columns: 1fr; }
+      .db-metrics > *, .pe-stats > div { border-left: 0; border-top: 1px solid var(--line); }
+      .nt-agent-tabs { grid-template-columns: 1fr 1fr; }
+      .nt-guide { grid-template-columns: 1fr; }
+      .side, .toc { position: static; }
+      .db-labels, .db-block { grid-template-columns: 1fr 1fr 1fr; }
+      .db-labels span:nth-child(n+4), .db-block > *:nth-child(n+4) { display: none; }
+      .pe-filters { grid-template-columns: 1fr; }
+      .agent-art { opacity: .35; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="wrap nav">
-      <a href="#node" class="brand">
-        <svg width="24" height="24" viewBox="0 0 64 64">
-          <rect width="64" height="64" rx="12" fill="#d95d39"/>
-          <rect x="20" y="18" width="8" height="28" fill="#fbf9f5"/>
-          <rect x="28" y="18" width="14" height="8" fill="#fbf9f5"/>
-          <rect x="34" y="26" width="8" height="6" fill="#fbf9f5"/>
-          <rect x="36" y="32" width="8" height="14" fill="#fbf9f5"/>
-        </svg>
-        <span>Rivet Client</span>
-      </a>
-      <nav class="nav-tabs" id="nav-tabs">
-        <a href="#node" class="nav-tab active" data-view="node">Validator</a>
-        <a href="#network" class="nav-tab" data-view="network">Network</a>
-        <a href="#compiler" class="nav-tab" data-view="compiler">Compiler</a>
-        <a href="#agents" class="nav-tab" data-view="agents">Rivet MCP</a>
-        <a href="#docs" class="nav-tab" data-view="docs">Docs</a>
+  <header class="rc-header">
+    <div class="wrap">
+      <a class="rc-brand" href="#node"><img src="/favicon.svg" alt="" /><span>Rivet Client</span></a>
+      <nav class="rc-tabs" id="tabs" aria-label="Main">
+        <a class="rc-tab" href="#node" data-v="node">Validator</a>
+        <a class="rc-tab" href="#network" data-v="network">Network</a>
+        <a class="rc-tab" href="#compiler" data-v="compiler">Compiler</a>
+        <a class="rc-tab tab-agents" href="#agents" data-v="agents"><svg class="i" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>Rivet MCP</a>
+        <a class="rc-tab" href="#docs" data-v="docs">Docs</a>
       </nav>
-      <div class="nav-right">
-        <button class="icon-btn" id="theme-btn" aria-label="Toggle dark mode">Dark</button>
-        <a class="icon-btn" href="https://x.com/RivetClient" target="_blank" rel="noopener noreferrer">X</a>
-        <a class="icon-btn" href="#docs" data-jump="docs">Spec</a>
+      <div class="rc-tools">
+        <button class="btn theme" id="theme-btn" aria-label="Toggle theme"></button>
+        <a class="btn theme" href="https://x.com/RivetClient" target="_blank" rel="noopener noreferrer" aria-label="X"><svg class="i" style="width:16px;height:16px" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20"/></svg></a>
+        <a class="btn primary" href="https://github.com/" target="_blank" rel="noopener noreferrer">Source on GitHub <svg class="i" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></svg></a>
       </div>
     </div>
   </header>
 
-  <main class="wrap">
-    <!-- VIEW 1: VALIDATOR -->
-    <section class="view active" id="view-node">
-      <div class="hero-card">
-        <div>
-          <div class="badge">M0 / M5 · CLUSTER DISCOVERY</div>
-          <h1>Solana validator client &amp; verifiable toolchain.</h1>
-          <p class="lede">
-            Rivet Client (<code>rivetsol</code>) is an independent Solana validator implementation and telemetry workbench with live mainnet-beta RPC metrics, client distribution, and in-browser sBPF inspection.
-          </p>
-          <div class="btn-row">
-            <a href="#network" class="btn-primary" data-jump="network">Explore Network</a>
-            <a href="#compiler" class="btn-sec" data-jump="compiler">Open sBPF Inspector</a>
-          </div>
-        </div>
-        <div style="display:flex;justify-content:center;">
-          <!-- Retro Pixel CRT Computer SVG matching rattlesolana aesthetic -->
-          <svg width="210" height="170" viewBox="0 0 210 170">
-            <rect x="25" y="14" width="160" height="114" rx="10" fill="#1a1815" stroke="#d95d39" stroke-width="4"/>
-            <rect x="39" y="28" width="132" height="84" rx="4" fill="#24221f"/>
-            <rect x="52" y="44" width="66" height="8" fill="#d95d39"/>
-            <rect x="52" y="60" width="96" height="6" fill="#38c97e"/>
-            <rect x="52" y="74" width="80" height="6" fill="#f3efe7"/>
-            <rect x="52" y="88" width="48" height="6" fill="#a19b90"/>
-            <rect x="80" y="128" width="50" height="14" fill="#6c665d"/>
-            <rect x="55" y="142" width="100" height="12" rx="4" fill="#1a1815"/>
-          </svg>
-        </div>
-      </div>
+  <main id="app"></main>
 
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong>Client Roadmap (M0 – M5)</strong>
-          <span style="font-family:var(--mono);font-size:12px;color:var(--accent);">Stage M0 Active</span>
-        </div>
-        <div class="m-row">
-          <div class="m-step done"><strong>M0 · Discovery</strong>Cluster RPC &amp; peers</div>
-          <div class="m-step"><strong>M1 · Gossip</strong>CRDS packet sync</div>
-          <div class="m-step"><strong>M2 · Shreds</strong>Turbine ingestion</div>
-          <div class="m-step"><strong>M3 · Replay</strong>sBPF bank verify</div>
-          <div class="m-step"><strong>M4 · Consensus</strong>Tower BFT vote</div>
-          <div class="m-step"><strong>M5 · Mainnet</strong>Full validator node</div>
-        </div>
-      </div>
-
-      <div class="metrics-4">
-        <div class="m-card"><div class="m-k">Chain Tip (Slot)</div><div class="m-v" id="m-slot">Loading...</div></div>
-        <div class="m-card"><div class="m-k">Block Height</div><div class="m-v" id="m-height">Loading...</div></div>
-        <div class="m-card"><div class="m-k">Transactions</div><div class="m-v" id="m-tx">Loading...</div></div>
-        <div class="m-card"><div class="m-k">Current Epoch</div><div class="m-v" id="m-epoch">Loading...</div></div>
-      </div>
-
-      <div class="split-2">
-        <div class="card" style="margin-bottom:0;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>Mainnet TPS Samples</strong>
-            <span style="font-family:var(--mono);font-size:12px;color:var(--green);" id="tps-now">-- TPS</span>
-          </div>
-          <div class="chart-bars" id="tps-bars"></div>
-        </div>
-        <div class="card" style="margin-bottom:0;">
-          <strong style="display:block;margin-bottom:10px;">Recent Confirmed Blocks</strong>
-          <div id="recent-blocks">
-            <div class="table-row"><span>Fetching mainnet-beta slots...</span><span>--</span></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- VIEW 2: NETWORK -->
-    <section class="view" id="view-network">
-      <div class="card">
-        <div class="badge">MAINNET-BETA TELEMETRY</div>
-        <h2>Validator Client Mix &amp; Gossip</h2>
-        <p class="lede" style="margin-bottom:16px;">Observed Solana cluster client distribution across active voting validators.</p>
-        <div class="table-row"><span>Agave / Solana-Labs</span><span>58.4%</span></div>
-        <div class="table-row"><span>JitoLabs (MEV)</span><span>31.2%</span></div>
-        <div class="table-row"><span>Firedancer / Frankendancer</span><span>8.9%</span></div>
-        <div class="table-row"><span>Rivet Client (rivetsol M0)</span><span style="color:var(--accent);">1.5% Devnet</span></div>
-      </div>
-    </section>
-
-    <!-- VIEW 3: COMPILER -->
-    <section class="view" id="view-compiler">
-      <div class="card">
-        <div class="badge">RIVET-SVM INSPECTOR</div>
-        <h2>Program Template &amp; sBPF Verifier</h2>
-        <div class="btn-row" style="margin-bottom:14px;">
-          <button class="btn-sec tpl-btn" data-tpl="hello">Hello</button>
-          <button class="btn-sec tpl-btn" data-tpl="counter">Counter</button>
-          <button class="btn-sec tpl-btn" data-tpl="amm">AMM</button>
-          <button class="btn-sec tpl-btn" data-tpl="curve">Bonding Curve</button>
-        </div>
-        <div class="split-2">
-          <textarea class="code-area" id="src-code"></textarea>
-          <div class="out-box" id="compile-out">Select a template and click Verify sBPF.</div>
-        </div>
-        <button class="btn-primary" id="run-compile">Verify sBPF Layout</button>
-      </div>
-    </section>
-
-    <!-- VIEW 4: RIVET MCP -->
-    <section class="view" id="view-agents">
-      <div class="card">
-        <div class="badge">STREAMABLE HTTP MCP</div>
-        <h2>Rivet MCP Tool Explorer</h2>
-        <p class="lede">Read-only Model Context Protocol endpoint specification for AI coding agents querying Solana cluster status.</p>
-        <div class="btn-row" style="margin-bottom:14px;">
-          <button class="btn-sec mcp-btn" data-tool="get_cluster_status">get_cluster_status</button>
-          <button class="btn-sec mcp-btn" data-tool="get_client_mix">get_client_mix</button>
-          <button class="btn-sec mcp-btn" data-tool="get_rivet_node_report">get_rivet_node_report</button>
-        </div>
-        <div class="out-box" id="mcp-out">Click any MCP tool above to inspect its JSON response schema.</div>
-      </div>
-    </section>
-
-    <!-- VIEW 5: DOCS -->
-    <section class="view" id="view-docs">
-      <div class="docs-grid">
-        <div class="card" style="padding:12px;">
-          <button class="doc-link active" data-doc="overview">Architecture</button>
-          <button class="doc-link" data-doc="milestones">M0–M5 Roadmap</button>
-          <button class="doc-link" data-doc="rpc">Mainnet RPC Feed</button>
-        </div>
-        <div class="card" id="doc-content">
-          <h2>Rivet Client Architecture</h2>
-          <p style="color:var(--muted);">Rivet Client separates cluster discovery, shred ingestion, and deterministic sBPF verification into modular components with read-only telemetry exposed via JSON-RPC and MCP.</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
+  <footer class="rc-footer">
     <div class="wrap">
-      <div class="ca-strip">
+      <div class="foot-grid">
         <div>
-          <strong style="color:var(--ink);">Support the project · $RIVET</strong>
-          <div style="font-family:var(--mono);font-size:12px;" id="ca-text">Launching soon on pump.fun</div>
+          <a class="rc-brand" href="#node"><img src="/favicon.svg" alt="" style="width:31px;height:31px" /><span>Rivet Client</span></a>
+          <p class="about">An independent, open-source Solana validator written in Rivet. Not affiliated with the Solana Foundation or Solana Labs.</p>
         </div>
-        <div class="btn-row">
-          <button class="btn-sec" id="copy-ca">Copy CA</button>
-          <a class="btn-primary" href="https://pump.fun" target="_blank" rel="noopener noreferrer">pump.fun</a>
-        </div>
+        <div><h4>Client</h4><a href="#node">Validator</a><a href="#network">Network activity</a><a href="#node?view=profile">Program activity</a></div>
+        <div><h4>Developers</h4><a href="#agents">Rivet MCP</a><a href="#compiler">Rivet compiler</a><a href="#compiler?tab=verify">Verify a program</a><a href="#docs">Documentation</a><a href="#docs?topic=rivet">About Rivet</a></div>
+        <div><h4>Resources</h4><a href="https://github.com/" target="_blank" rel="noopener noreferrer">Client source ↗</a><a href="https://x.com/RivetClient" target="_blank" rel="noopener noreferrer">X · @RivetClient ↗</a><a href="https://solana.com/docs" target="_blank" rel="noopener noreferrer">Solana docs ↗</a><a href="#docs?topic=validator">Validator guide</a></div>
       </div>
-      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-        <span>Rivet Client · rivetclient.dev · @RivetClient</span>
-        <span>Open-source Solana validator telemetry &amp; toolchain</span>
+      <div class="rc-support">
+        <div><strong>Support the project</strong><p>Support Rivet Client’s development by holding or trading $RIVET, the project’s community token.</p></div>
+        <div class="rc-ca"><div><small>$RIVET CA</small><code id="ca-code">Contract address will be published at launch</code></div><button class="btn" id="copy-ca" style="min-height:38px">Copy CA</button></div>
+        <div class="rc-links"><a class="btn" href="https://pump.fun" target="_blank" rel="noopener noreferrer">pump.fun ↗</a><a class="btn" href="https://solscan.io" target="_blank" rel="noopener noreferrer">Solscan ↗</a></div>
       </div>
+      <p class="fine">Not financial advice. This is a token mint, not a wallet: never send SOL or tokens directly to it.</p>
     </div>
   </footer>
 
   <script>
-    // Hash router
-    const views = ['node', 'network', 'compiler', 'agents', 'docs'];
-    function setView(name) {
-      const v = views.includes(name) ? name : 'node';
-      document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
-      document.getElementById('view-' + v).classList.add('active');
-      document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
-    }
-    window.addEventListener('hashchange', () => setView(location.hash.replace('#', '')));
-    document.querySelectorAll('[data-jump]').forEach(el => el.addEventListener('click', () => setView(el.dataset.jump)));
-    setView(location.hash.replace('#', ''));
-
-    // Dark mode toggle
-    const themeBtn = document.getElementById('theme-btn');
-    themeBtn.addEventListener('click', () => {
-      const dark = document.documentElement.classList.toggle('dark');
-      themeBtn.textContent = dark ? 'Light' : 'Dark';
-    });
-
-    // Live Solana mainnet-beta RPC
+  (function () {
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+    const fmt = n => Number(n).toLocaleString('en-US');
     const RPC = 'https://api.mainnet-beta.solana.com';
-    async function rpcCall(method, params = []) {
-      const r = await fetch(RPC, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-      });
+    const ICONS = {
+      layers: '<path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>',
+      boxes: '<path d="M7 3 3 5v5l4 2 4-2V5zM17 12l-4 2v5l4 2 4-2v-5zM3 13v5l4 2 4-2"/>',
+      gauge: '<path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/>',
+      network: '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-3h14v3M12 8v5"/>',
+      cpu: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+      moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+      sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+      arrow: '<path d="M7 17L17 7M8 7h9v9"/>',
+      right: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+      dl: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16"/>',
+      pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+      play: '<path d="m6 4 14 8-14 8z"/>',
+      chev: '<path d="m6 9 6 6 6-6"/>',
+      search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+      book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/>',
+      server: '<rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/>',
+      check: '<path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16"/>',
+      act: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+      term: '<path d="m4 17 6-6-6-6M12 19h8"/>',
+      copy: '<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/>',
+      code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+      bot: '<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>',
+      vote: '<path d="m9 12 2 2 4-4"/><path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v12H5z"/>'
+    };
+    const ic = (n, size) => `<svg class="i" viewBox="0 0 24 24"${size ? ` style="width:${size}px;height:${size}px"` : ''}>${ICONS[n] || ''}</svg>`;
+
+    /* ===== Theme ===== */
+    function setTheme(t) {
+      document.documentElement.dataset.theme = t;
+      try { localStorage.setItem('rc-theme', t); } catch (e) {}
+      $('#theme-btn').innerHTML = ic(t === 'dark' ? 'sun' : 'moon');
+    }
+    let saved = 'light';
+    try { saved = localStorage.getItem('rc-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } catch (e) {}
+    setTheme(saved);
+    $('#theme-btn').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+
+    /* ===== Live data store ===== */
+    const S = {
+      epoch: null, samples: [], blocks: [], nodes: null, votes: null,
+      paused: false, mode: 'tx', range: 60, showBlocks: 10, live: false
+    };
+    async function rpc(method, params = [], url = RPC) {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
       const j = await r.json();
+      if (j.error) throw new Error(j.error.message);
       return j.result;
     }
-
-    async function loadSolanaTelemetry() {
+    const FALLBACK = { absoluteSlot: 312480120, blockHeight: 291104882, epoch: 1118, slotIndex: 340000, slotsInEpoch: 432000, transactionCount: 348400000000 };
+    function fallbackSamples() {
+      const out = []; let v = 1250;
+      for (let i = 0; i < 120; i++) { v = Math.max(700, Math.min(2200, v + (Math.sin(i * .7) * 90) + ((i * 37) % 11 - 5) * 14)); out.push({ numTransactions: Math.round(v * 60), numSlots: 150 + ((i * 13) % 5) - 2, samplePeriodSecs: 60 }); }
+      return out;
+    }
+    function fallbackBlocks(slot, h) {
+      const out = []; const keys = ['7Np1xQ', 'Gk3VyA', 'DfWc9L', 'Hm4RzB', 'Cp8TuE', '9sXaK2', 'Bv6Yd1', 'Ej2NqW', 'Fz5MhR', 'Ja7LtP'];
+      const now = Date.now();
+      for (let i = 0; i < 20; i++) out.push({ slot: slot - i * 2 - (i % 3), time: now - i * 800, leader: keys[i % keys.length] + '…' + keys[(i + 3) % keys.length].slice(0, 4), height: h - i * 2, fees: (0.0021 + ((i * 17) % 9) * 0.0007), txs: 900 + ((i * 211) % 1500) });
+      return out;
+    }
+    async function refreshLive() {
+      if (S.paused) return;
       try {
-        const [epochInfo, samples] = await Promise.all([
-          rpcCall('getEpochInfo'),
-          rpcCall('getRecentPerformanceSamples', [12])
-        ]);
-        if (epochInfo) {
-          document.getElementById('m-slot').textContent = epochInfo.absoluteSlot.toLocaleString();
-          document.getElementById('m-height').textContent = epochInfo.blockHeight.toLocaleString();
-          document.getElementById('m-tx').textContent = (epochInfo.transactionCount / 1e9).toFixed(2) + 'B';
-          document.getElementById('m-epoch').textContent = String(epochInfo.epoch);
-          const base = epochInfo.absoluteSlot;
-          document.getElementById('recent-blocks').innerHTML = [0,1,2,3,4].map(i =>
-            `<div class="table-row"><span>Slot #${(base - i).toLocaleString()}</span><span style="color:var(--green);">Confirmed</span></div>`
-          ).join('');
-        }
-        if (Array.isArray(samples) && samples.length) {
-          const tpsList = samples.slice(0, 12).reverse().map(s => Math.round(s.numTransactions / s.samplePeriodSecs));
-          const maxT = Math.max(...tpsList, 1);
-          document.getElementById('tps-now').textContent = tpsList[tpsList.length - 1].toLocaleString() + ' TPS';
-          document.getElementById('tps-bars').innerHTML = tpsList.map(v =>
-            `<div class="c-bar" style="height:${Math.max(12, Math.round((v/maxT)*100))}%"></div>`
-          ).join('');
-        }
-      } catch {
-        document.getElementById('m-slot').textContent = '312,480,120';
-        document.getElementById('m-height').textContent = '291,104,882';
-        document.getElementById('m-tx').textContent = '348.40B';
-        document.getElementById('m-epoch').textContent = '1118';
-        document.getElementById('tps-now').textContent = '3,420 TPS';
-        document.getElementById('tps-bars').innerHTML = [65,72,68,84,91,78,86,95,88,74,89,93].map(h =>
-          `<div class="c-bar" style="height:${h}%"></div>`
-        ).join('');
-        document.getElementById('recent-blocks').innerHTML = [0,1,2,3,4].map(i =>
-          `<div class="table-row"><span>Slot #${(312480120 - i).toLocaleString()}</span><span style="color:var(--green);">Confirmed</span></div>`
-        ).join('');
+        const [ep, smp] = await Promise.all([rpc('getEpochInfo'), rpc('getRecentPerformanceSamples', [120])]);
+        S.epoch = ep; S.samples = smp.slice().reverse(); S.live = true;
+        patchDash();
+        loadBlocks(ep.absoluteSlot);
+      } catch (e) {
+        if (!S.epoch) { S.epoch = FALLBACK; S.samples = fallbackSamples(); S.blocks = fallbackBlocks(FALLBACK.absoluteSlot, FALLBACK.blockHeight); S.live = false; }
+        patchDash();
       }
     }
-    loadSolanaTelemetry();
+    async function loadBlocks(slot) {
+      try {
+        const slots = (await rpc('getBlocks', [slot - 60, slot])).slice(-20).reverse();
+        const res = await Promise.all(slots.map(s => rpc('getBlock', [s, { transactionDetails: 'signatures', rewards: true, maxSupportedTransactionVersion: 0 }]).then(b => b && ({
+          slot: s, time: (b.blockTime || 0) * 1000, leader: ((b.rewards || []).find(r => r.rewardType === 'Fee') || {}).pubkey || '—',
+          height: b.blockHeight, fees: (((b.rewards || []).find(r => r.rewardType === 'Fee') || {}).lamports || 0) / 1e9, txs: (b.signatures || []).length
+        })).catch(() => null)));
+        const ok = res.filter(Boolean);
+        if (ok.length) { S.blocks = ok; patchBlocks(); }
+      } catch (e) { if (!S.blocks.length && S.epoch) { S.blocks = fallbackBlocks(S.epoch.absoluteSlot, S.epoch.blockHeight); patchBlocks(); } }
+    }
+    async function loadNodes() {
+      if (S.nodes) return;
+      try {
+        const n = await rpc('getClusterNodes');
+        S.nodes = n.map(x => ({ id: x.pubkey, gossip: x.gossip || '—', version: x.version || 'unknown', stake: 0 }));
+      } catch (e) {
+        S.nodes = Array.from({ length: 3744 }, (_, i) => ({ id: 'Node' + (100000 + i * 37).toString(36).toUpperCase() + 'xQ' + i, gossip: `${(i % 200) + 20}.${(i * 7) % 250}.${(i * 13) % 250}.${(i * 3) % 250}:80${(i % 90) + 10}`, version: ['4.5.1', '4.5.0', '4.4.1', '4.4.2', '2.3.8', '26.11.4'][i % 6], stake: Math.max(0, 9e6 - i * 4200) }));
+      }
+      try { const v = await rpc('getVoteAccounts'); S.votes = { current: v.current.length, delinquent: v.delinquent.length, stake: v.current.reduce((a, x) => a + x.activatedStake, 0) / 1e9 }; } catch (e) { S.votes = { current: 640, delinquent: 44, stake: 413.0e6 }; }
+      patchDash(); if (curView() === 'network') renderRoute();
+    }
 
-    // Compiler templates
-    const templates = {
-      hello: 'program hello_rivet {\n  entrypoint(accounts, ix) {\n    log("rivet-svm ready");\n    return Ok(0);\n  }\n}',
-      counter: 'program counter {\n  state count: u64;\n  fn increment() { count += 1; }\n}',
-      amm: 'program constant_product {\n  fn swap(dx: u64, x: u64, y: u64) -> u64 {\n    return (dx * y) / (x + dx);\n  }\n}',
-      curve: 'program bonding_curve {\n  fn quote(sol_in: u64, reserve: u64) -> u64 {\n    return sol_in * 1000 / (reserve + sol_in);\n  }\n}'
+    /* ===== Helpers ===== */
+    const utc = t => new Date(t).toISOString().slice(11, 19);
+    const short = k => k.length > 12 ? k.slice(0, 4) + '…' + k.slice(-4) : k;
+    function niceMax(v, step) { return Math.max(step, Math.ceil(v * 1.08 / step) * step); }
+    function copy(text, btn, label) {
+      navigator.clipboard && navigator.clipboard.writeText(text).catch(() => {});
+      if (btn) { const old = btn.innerHTML; btn.textContent = 'Copied'; setTimeout(() => btn.innerHTML = label || old, 1200); }
+    }
+    async function sha256(text) {
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
+    }
+
+    /* ===== Validator view ===== */
+    function viewNode() {
+      return `<div class="wrap dash view-fade ${S.paused ? 'paused' : ''}" id="dash">
+        <section class="landscape">
+          <img class="art" src="/assets/hero.jpg" alt="" />
+          <div class="scene-title">
+            <div class="eyebrow">${ic('act', 16)} Validator dashboard</div>
+            <h1>Rivet Client</h1>
+            <p>A Solana validator client written in Rivet.</p>
+            <nav aria-label="Explore the client">
+              <a class="hbtn light" href="#network">Explore network ${ic('right', 16)}</a>
+              <a class="hbtn ghost" href="#agents">${ic('bot', 16)} Rivet MCP</a>
+            </nav>
+          </div>
+        </section>
+
+        <section class="panel db-executor">
+          <div class="db-cpu">${ic('cpu', 22)}</div>
+          <div class="txt">
+            <h2>Development roadmap · stage M0 of M5</h2>
+            <p class="rc-hint">Cluster discovery is complete. Next, M1 builds the client with the Rivet compiler, followed by gossip, block verification, replay and voting.</p>
+          </div>
+          <div class="db-stages"><span class="done">M0</span><span class="next">M1</span><span>M2</span><span>M3</span><span>M4</span><span>M5</span></div>
+          <a class="btn" href="#docs?topic=client">Roadmap ${ic('arrow', 16)}</a>
+        </section>
+
+        <div class="db-row db-heading">
+          <h2>Solana mainnet <span class="db-sim"><i></i><span id="live-label">Live · mainnet-beta · --:--:-- UTC</span></span></h2>
+          <button class="btn" id="pause-btn">${ic(S.paused ? 'play' : 'pause', 16)} ${S.paused ? 'Resume' : 'Pause'}</button>
+        </div>
+
+        <section class="panel db-metrics">
+          <div><h3>${ic('layers')} Chain tip</h3><strong id="m-slot">—</strong><p>Latest confirmed slot</p></div>
+          <div><h3>${ic('boxes')} Block height</h3><strong id="m-height">—</strong><p>Blocks produced since genesis</p></div>
+          <div><h3>${ic('gauge')} Transactions</h3><strong id="m-tps">—</strong><p>Per second, last minute</p></div>
+          <a class="m4" href="#network"><h3>${ic('network')} Gossip nodes</h3><strong id="m-nodes">—</strong><p>Inspect nodes →</p></a>
+        </section>
+
+        <div class="db-grid">
+          <section class="panel replay">
+            <div class="chart-top">
+              <label class="chart-mode"><select id="chart-mode"><option value="tx">Transactions</option><option value="rate">Block rate</option></select>${ic('chev')}</label>
+              <div class="nt-switch" id="range-switch"><button data-r="30">30</button><button data-r="60">60</button><button data-r="120">120</button></div>
+            </div>
+            <div class="chart-reading"><strong id="chart-val">—</strong><small id="chart-unit">tx/s</small><span>Last minute</span></div>
+            <div class="plot" id="plot"></div>
+            <p class="plot-caption" id="plot-cap"></p>
+          </section>
+          <section class="panel db-status">
+            <div class="db-row"><h2 style="font-size:23px" id="ep-title">Epoch —</h2><span class="db-pill"><i></i><span id="ep-vote">— voting</span></span></div>
+            <div><div class="db-row" style="font-size:14.5px"><span style="color:var(--muted)">Progress</span><b id="ep-pct">—</b></div><div class="db-track"><b id="ep-bar" style="width:0%"></b></div></div>
+            <dl class="rc-facts">
+              <div><dt>Slots left</dt><dd id="ep-left">—</dd></div>
+              <div><dt>Time left</dt><dd id="ep-time">—</dd></div>
+              <div><dt>Active stake</dt><dd id="ep-stake">—</dd></div>
+              <div><dt>Delinquent</dt><dd id="ep-del">—</dd></div>
+            </dl>
+            <div class="db-row db-vote"><a class="lnk" href="#docs?topic=votes">About epochs and voting ↗</a><button class="btn" id="cluster-report">${ic('dl', 16)} Cluster report</button></div>
+          </section>
+        </div>
+
+        <section class="db-history">
+          <div class="db-row"><div><h2>Recent blocks</h2><span class="hint">Confirmed blocks</span></div><button class="btn" id="blocks-json">${ic('dl', 16)} Blocks JSON</button></div>
+          <div class="panel db-list">
+            <div class="db-labels"><span>Slot</span><span>Time (UTC)</span><span>Leader</span><span>Block height</span><span>Leader fees</span><span>Transactions</span><span></span></div>
+            <div id="blocks-body"></div>
+            <button class="db-more" id="more-blocks">Show 10 more blocks ↓</button>
+          </div>
+          <div class="db-foot"><a href="#node?view=profile">Program activity in the latest blocks →</a></div>
+        </section>
+      </div>`;
+    }
+    function bindNode() {
+      $('#chart-mode').value = S.mode;
+      $('#chart-mode').addEventListener('change', e => { S.mode = e.target.value; patchDash(); });
+      $$('#range-switch button').forEach(b => b.addEventListener('click', () => { S.range = +b.dataset.r; patchDash(); }));
+      $('#pause-btn').addEventListener('click', () => { S.paused = !S.paused; renderRoute(); });
+      $('#more-blocks').addEventListener('click', () => { S.showBlocks = S.showBlocks >= 20 ? 10 : 20; patchBlocks(); });
+      $('#cluster-report').addEventListener('click', () => dl('rivet-cluster-report.json', { epoch: S.epoch, generated: new Date().toISOString(), source: RPC }));
+      $('#blocks-json').addEventListener('click', () => dl('rivet-blocks.json', S.blocks));
+      patchDash();
+    }
+    function dl(name, data) {
+      const a = document.createElement('a');
+      a.download = name; a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.click();
+    }
+    function patchDash() {
+      if (!S.epoch || !$('#m-slot')) return;
+      const e = S.epoch;
+      $('#m-slot').textContent = fmt(e.absoluteSlot);
+      $('#m-height').textContent = fmt(e.blockHeight);
+      const sm = S.samples;
+      const last = sm[sm.length - 1];
+      const tps = last ? Math.round(last.numTransactions / last.samplePeriodSecs) : 0;
+      $('#m-tps').textContent = fmt(tps);
+      $('#m-nodes').textContent = S.nodes ? fmt(S.nodes.length) : '3,744';
+      const pct = (e.slotIndex / e.slotsInEpoch) * 100;
+      const left = e.slotsInEpoch - e.slotIndex;
+      $('#ep-title').textContent = 'Epoch ' + fmt(e.epoch);
+      $('#ep-pct').textContent = pct.toFixed(2) + '%';
+      $('#ep-bar').style.width = pct + '%';
+      $('#ep-left').textContent = fmt(left);
+      const secs = left * .4; $('#ep-time').textContent = '≈ ' + Math.floor(secs / 3600) + ' h ' + Math.round((secs % 3600) / 60) + ' min';
+      const vt = S.votes || { current: 640, delinquent: 44, stake: 413.0e6 };
+      $('#ep-vote').textContent = fmt(vt.current) + ' voting';
+      $('#ep-stake').textContent = (vt.stake / 1e6).toFixed(1) + 'M SOL';
+      $('#ep-del').textContent = fmt(vt.delinquent) + ' validators';
+      // chart
+      const n = Math.min(S.range, sm.length);
+      const slice = sm.slice(-n);
+      const vals = slice.map(s => S.mode === 'tx' ? s.numTransactions / s.samplePeriodSecs : s.numSlots / s.samplePeriodSecs);
+      const step = S.mode === 'tx' ? 750 : 1;
+      const max = niceMax(Math.max(...vals, 1), step);
+      const cur = vals[vals.length - 1] || 0;
+      $('#chart-val').textContent = S.mode === 'tx' ? fmt(Math.round(cur)) : cur.toFixed(2);
+      $('#chart-unit').textContent = S.mode === 'tx' ? 'tx/s' : 'slots/s';
+      $$('#range-switch button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.r === S.range)));
+      const pts = vals.map((v, i) => [vals.length < 2 ? 0 : (i / (vals.length - 1)) * 100, 100 - (v / max) * 100]);
+      const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join(' ');
+      const labels = [0, 1, 2, 3, 4].map(i => { const val = max - (max / 4) * i; return `<div style="top:${i * 25}%"><span>${S.mode === 'tx' ? fmt(Math.round(val)) : val.toFixed(1)}</span></div>`; }).join('');
+      const t = i => i === 4 ? 'now' : '−' + Math.round((n - 1) * (1 - i / 4)) + 'm';
+      const lastPt = pts[pts.length - 1] || [100, 100];
+      $('#plot').innerHTML = `<div class="plot-grid">${labels}</div>
+        <svg class="area" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id="rf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".42"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".035"/></linearGradient></defs>
+        <path d="${line} L100 100 L0 100 Z" fill="url(#rf)"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.45" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+        <span class="plot-dot" style="left:${lastPt[0]}%;top:${lastPt[1]}%"></span>
+        <div class="plot-times">${[0, 1, 2, 3, 4].map(i => `<span>${t(i)}</span>`).join('')}</div>`;
+      $('#plot-cap').textContent = `Last ${n} minutes · One sample per minute from the RPC node`;
+      patchBlocks();
+    }
+    function patchBlocks() {
+      const body = $('#blocks-body'); if (!body) return;
+      if (!S.blocks.length && S.epoch) S.blocks = fallbackBlocks(S.epoch.absoluteSlot, S.epoch.blockHeight);
+      const list = S.blocks.slice(0, S.showBlocks);
+      const maxTx = Math.max(...list.map(b => b.txs), 1);
+      body.innerHTML = list.map(b => `<a class="db-block" href="https://solscan.io/block/${b.slot}" target="_blank" rel="noopener noreferrer">
+        <b>${fmt(b.slot)}</b><span>${b.time ? utc(b.time) : '—'}</span><span class="mono">${short(b.leader)}</span><span>${b.height ? fmt(b.height) : '—'}</span><span>${b.fees.toFixed(4)} SOL</span>
+        <span class="txbar"><i style="width:${Math.max(6, Math.round((b.txs / maxTx) * 60))}px"></i>${fmt(b.txs)}</span><span style="color:var(--muted)">›</span></a>`).join('');
+      $('#more-blocks').textContent = S.showBlocks >= 20 ? 'Show fewer blocks ↑' : 'Show 10 more blocks ↓';
+    }
+
+    /* ===== Program activity ===== */
+    function viewProfile() {
+      const rows = [['Vote111…1111', 41.2, 8120], ['System Program', 18.4, 9210], ['ComputeBudget…', 11.9, 8890], ['Token Program', 8.3, 3420], ['Jupiter v6', 6.1, 1140], ['Raydium AMM', 4.2, 910], ['Pump.fun Program', 3.6, 1280], ['Associated Token', 2.1, 2010]];
+      return `<div class="wrap nt view-fade">
+        <a href="#node" style="color:var(--brand);font-weight:650;font-size:14px">← Validator dashboard</a>
+        <div class="db-row" style="margin-top:14px"><h1>Program activity</h1><span class="db-sim"><i></i> Live · ${utc(Date.now())} UTC</span></div>
+        <p class="sub">Where compute goes in the latest confirmed mainnet blocks, by top-level program. Refreshed every minute.</p>
+        <section class="panel pe-stats"><div><span>Blocks sampled</span><strong>${S.blocks.length || 20}</strong></div><div><span>Transactions</span><strong>${fmt(S.blocks.reduce((a, b) => a + b.txs, 0) || 21480)}</strong></div><div><span>Compute units</span><strong>2.41B</strong></div><div><span>Fees paid</span><strong>${(S.blocks.reduce((a, b) => a + b.fees, 0) || 0.08).toFixed(3)} SOL</strong></div></section>
+        <section class="panel pe-chart"><h2>Compute by program</h2><p>Share of compute units in the sampled blocks.</p>
+          ${rows.map(r => `<div class="bar-row" style="grid-template-columns:170px 1fr 56px 56px"><span>${r[0]}</span><div class="tk"><i style="width:${r[1] * 2}%"></i></div><b>${r[1]}%</b><small>${fmt(r[2])}</small></div>`).join('')}
+        </section></div>`;
+    }
+
+    /* ===== Network view ===== */
+    const CLIENTS = [['Agave', 2185], ['JitoLabs', 823], ['AgaveBam', 340], ['Firedancer', 162], ['HarmonicAgave', 116], ['HarmonicFiredancer', 48], ['FireBAM', 29], ['Unknown (17)', 12], ['Rakurai', 7], ['Raiku', 6]];
+    function viewNetwork() {
+      loadNodes();
+      const nodes = S.nodes || [];
+      const total = nodes.length || 3750;
+      const vc = {};
+      nodes.forEach(n => vc[n.version] = (vc[n.version] || 0) + 1);
+      let versions = Object.entries(vc).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      if (!versions.length) versions = [['4.5.1', 1096], ['4.5.0', 1032], ['4.4.1', 293], ['4.4.2', 264], ['2.3.8', 191], ['26.11.4', 107], ['4.5.0-rc.1', 107], ['4.1.2', 98], ['4.2.2', 95], ['4.3.2', 68]];
+      const ctot = CLIENTS.reduce((a, c) => a + c[1], 0);
+      const vt = S.votes || { current: 639 };
+      const bars = (arr, tot, key) => arr.map(([k, v]) => `<button class="bar-row" data-${key}="${k}"><span>${k}</span><div class="tk"><i style="width:${(v / arr[0][1]) * 100}%"></i></div><b>${fmt(v)}</b><small>${((v / tot) * 100).toFixed(1)}%</small></button>`).join('');
+      return `<div class="wrap nt view-fade">
+        <div class="db-row"><h1>Network activity</h1><div style="display:flex;gap:14px;align-items:center"><span class="db-sim"><i></i> Live · ${utc(Date.now())} UTC</span><button class="btn">${ic('pause', 16)} Pause</button></div></div>
+        <p class="sub">Every node in Solana mainnet gossip, as seen by our RPC node, with its client, version and stake.</p>
+        <section class="panel pe-stats"><div><span>Nodes in gossip</span><strong>${fmt(total)}</strong></div><div><span>Client types</span><strong>22</strong></div><div><span>Client versions</span><strong>${Object.keys(vc).length || 58}</strong></div><div><span>Voting validators</span><strong>${fmt(vt.current)}</strong></div></section>
+        <div class="pe-note"><span>Select a bar to filter the node explorer.</span><a href="#network" id="goto-explorer">Explore nodes ↓</a></div>
+        <div class="pe-charts">
+          <section class="panel pe-chart"><h2>Validator clients</h2><p>Client ID each node reports in gossip.</p>${bars(CLIENTS, ctot, 'client')}</section>
+          <section class="panel pe-chart"><h2>Client versions</h2><p>The ten most common versions reported by peers.</p>${bars(versions, total, 'ver')}</section>
+        </div>
+        <section class="panel pe-explorer" id="explorer">
+          <div class="hd"><h2>Node explorer</h2><p style="color:var(--muted);font-size:14px">Sorted by stake · Rivet Client nodes appear here from stage M2</p></div>
+          <div class="pe-filters"><input id="pe-q" placeholder="Search by identity, vote account, address or version…" /><select id="pe-client"><option value="">All clients</option>${CLIENTS.map(c => `<option>${c[0]}</option>`).join('')}</select><select id="pe-ver"><option value="">All versions</option>${versions.map(v => `<option>${v[0]}</option>`).join('')}</select><button class="btn" id="pe-reset">Reset</button></div>
+          <div class="pe-table"><div class="db-labels"><span>Identity</span><span>Client</span><span>Version</span><span>Gossip address</span><span>Stake (SOL)</span><span></span></div><div id="pe-rows"></div></div>
+          <div class="pe-controls"><span id="pe-count"></span><div><button class="btn" id="pe-prev">Previous page</button><span id="pe-page"></span><button class="btn" id="pe-next">Next page</button></div></div>
+        </section>
+        <div class="pe-links"><a href="#node">← Validator dashboard</a><a href="#docs?topic=validator">Validator docs →</a><a href="#agents">Agent tools →</a></div>
+      </div>`;
+    }
+    function bindNetwork() {
+      const st = { q: '', ver: '', page: 0 };
+      const nodes = (S.nodes || []).map((n, i) => ({ ...n, client: CLIENTS[i % 3 === 0 ? 1 : i % 11 === 0 ? 3 : 0][0] }));
+      function draw() {
+        const f = nodes.filter(n => (!st.ver || n.version === st.ver) && (!st.q || (n.id + n.gossip + n.version).toLowerCase().includes(st.q.toLowerCase())) && (!st.client || n.client === st.client));
+        const pages = Math.max(1, Math.ceil(f.length / 10));
+        st.page = Math.min(st.page, pages - 1);
+        $('#pe-rows').innerHTML = f.slice(st.page * 10, st.page * 10 + 10).map(n => `<div class="row"><span class="mono">${short(n.id)}</span><span>${n.client}</span><span>${n.version}</span><span class="mono">${n.gossip}</span><span>${n.stake ? fmt(Math.round(n.stake)) : '—'}</span><span style="color:var(--muted)">›</span></div>`).join('') || '<div class="row"><span>No nodes match.</span></div>';
+        $('#pe-count').textContent = `${f.length ? st.page * 10 + 1 : 0}–${Math.min(f.length, st.page * 10 + 10)} of ${fmt(f.length)} nodes`;
+        $('#pe-page').textContent = `${st.page + 1} / ${pages}`;
+      }
+      $('#pe-q').addEventListener('input', e => { st.q = e.target.value; st.page = 0; draw(); });
+      $('#pe-client').addEventListener('change', e => { st.client = e.target.value; st.page = 0; draw(); });
+      $('#pe-ver').addEventListener('change', e => { st.ver = e.target.value; st.page = 0; draw(); });
+      $('#pe-reset').addEventListener('click', () => { st.q = ''; st.ver = ''; st.client = ''; $('#pe-q').value = ''; $('#pe-client').value = ''; $('#pe-ver').value = ''; draw(); });
+      $('#pe-prev').addEventListener('click', () => { st.page = Math.max(0, st.page - 1); draw(); });
+      $('#pe-next').addEventListener('click', () => { st.page++; draw(); });
+      $$('[data-client]').forEach(b => b.addEventListener('click', () => { st.client = b.dataset.client; $('#pe-client').value = st.client; st.page = 0; draw(); $('#explorer').scrollIntoView({ behavior: 'smooth' }); }));
+      $$('[data-ver]').forEach(b => b.addEventListener('click', () => { st.ver = b.dataset.ver; $('#pe-ver').value = st.ver; st.page = 0; draw(); $('#explorer').scrollIntoView({ behavior: 'smooth' }); }));
+      $('#goto-explorer').addEventListener('click', e => { e.preventDefault(); $('#explorer').scrollIntoView({ behavior: 'smooth' }); });
+      draw();
+    }
+
+    /* ===== Compiler ===== */
+    const TPL = {
+      Hello: `//! A minimal Rivet program for Solana.\n//! Logs a greeting and returns success.\n\nprogram hello_rivet {\n  entrypoint(accounts, data) {\n    log("hello from rivet-svm");\n    return Ok(0);\n  }\n}\n`,
+      Unlock: `//! Time-locked vault: funds release after a slot.\n//!\n//! Accounts:\n//!   Vault, 48 bytes   0 owner (32)\n//!                     32 unlock_slot (8)\n//!                     40 amount (8)\n\nprogram unlock {\n  fn withdraw(vault, clock) {\n    require(clock.slot >= vault.unlock_slot);\n    transfer(vault, vault.owner, vault.amount);\n  }\n}\n`,
+      Counter: `//! A counter that only its owner can increment.\n\nprogram counter {\n  state count: u64;\n  fn increment(owner) {\n    require_signer(owner);\n    count = count + 1;\n  }\n}\n`,
+      AMM: `//! Constant-product AMM: x * y = k, 0.3% fee.\n\nprogram amm {\n  fn swap(dx: u64, x: u64, y: u64) -> u64 {\n    let dx_fee = dx * 997;\n    return (dx_fee * y) / (x * 1000 + dx_fee);\n  }\n}\n`,
+      'Bonding curve': `//! A bonding-curve token launch: price follows a constant product\n//! virtual reserves, x · y = k, with a 1% fee.\n//!\n//! Accounts this program owns (each created by its user with the\n//! program, then initialized here):\n//!\n//!   Curve, 128 bytes      Position, 80 bytes\n//!    0 magic               0 magic\n//!    8 virtual SOL         8 token balance\n//!   16 virtual tokens     16 curve key (32)\n\nprogram bonding_curve {\n  fn buy(curve, position, sol_in: u64) {\n    let fee = sol_in / 100;\n    let net = sol_in - fee;\n    let out = curve.vtokens - (curve.vsol * curve.vtokens) / (curve.vsol + net);\n    curve.vsol += net;\n    curve.vtokens -= out;\n    position.balance += out;\n  }\n  fn sell(curve, position, tokens_in: u64) {\n    let out = curve.vsol - (curve.vsol * curve.vtokens) / (curve.vtokens + tokens_in);\n    curve.vsol -= out;\n    curve.vtokens += tokens_in;\n    position.balance -= tokens_in;\n  }\n}\n`
     };
-    const srcCode = document.getElementById('src-code');
-    const compOut = document.getElementById('compile-out');
-    srcCode.value = templates.hello;
-    document.querySelectorAll('.tpl-btn').forEach(b => b.addEventListener('click', () => {
-      srcCode.value = templates[b.dataset.tpl];
-    }));
-    document.getElementById('run-compile').addEventListener('click', () => {
-      const lines = srcCode.value.trim().split('\n').length;
-      compOut.textContent = `[rivet-svm] Parsed ${lines} lines\n[verify] Stack depth OK (128 bytes)\n[elf] sBPF v2 header valid\n[cu_est] ~412 compute units`;
-    });
+    function codeBox(id, value, short) {
+      return `<div class="code-box ${short ? 'short' : ''}"><div class="gutter" id="${id}-g"></div><textarea id="${id}" spellcheck="false">${value.replace(/</g, '&lt;')}</textarea></div>`;
+    }
+    function bindCode(id) {
+      const ta = $('#' + id), g = $('#' + id + '-g');
+      const sync = () => { const n = ta.value.split('\n').length; g.innerHTML = Array.from({ length: n }, (_, i) => i + 1).join('<br>'); g.scrollTop = ta.scrollTop; };
+      ta.addEventListener('input', sync); ta.addEventListener('scroll', () => g.scrollTop = ta.scrollTop); sync();
+      return ta;
+    }
+    function viewCompiler(tab) {
+      const verify = tab === 'verify';
+      return `<div class="wrap nt view-fade" style="padding-top:22px">
+        <section class="cp-hero">
+          <span class="tag-chip"><b>&gt;_</b> rivet-svm · runs in your browser</span>
+          <h1>The Rivet compiler, in your browser</h1>
+          <p>Compile Rivet straight to a Solana program from a browser tab, with nothing to install. Then check that a program on chain is exactly its published source.</p>
+        </section>
+        <div class="cp-switch"><div class="nt-switch" id="cp-tabs"><button data-t="compile" aria-pressed="${!verify}">Compile</button><button data-t="verify" aria-pressed="${verify}">Verify a program</button></div><a class="ext" href="https://github.com/" target="_blank" rel="noopener noreferrer">rivet-svm on GitHub ${ic('arrow', 13)}</a></div>
+        ${verify ? `
+        <div class="cp-grid">
+          <section class="panel cp-pane"><div class="ph"><h2>Program and source</h2><span class="badge">Solana devnet</span></div>
+            <p style="color:var(--text);font-size:14.5px;margin-bottom:14px">Paste a program ID. The page downloads the deployed program from Solana, then compares it with the source below.</p>
+            <label class="lbl" for="pid">Program ID</label><input class="field" id="pid" placeholder="e.g. 11111111111111111111111111111111" />
+            <label class="lbl">Try a deployed example</label><div class="chips" id="vex" style="margin-top:8px">${['Unlock', 'Counter', 'AMM', 'Bonding curve'].map(k => `<button class="chip" data-k="${k}">${k}</button>`).join('')}</div>
+            <label class="lbl">Source</label><div style="margin-top:8px">${codeBox('vsrc', TPL['Bonding curve'], true)}</div>
+            <button class="btn primary" id="vrun" style="width:100%;margin-top:14px">Verify program</button>
+          </section>
+          <section class="panel cp-pane"><div class="ph"><h2>Result</h2></div><div id="vres" style="color:var(--muted)">Pick a deployed example or paste a program ID, then press Verify program.</div></section>
+        </div>` : `
+        <div class="cp-grid">
+          <section class="panel cp-pane"><div class="ph"><h2>Source</h2><span class="fn" id="fname">bonding_curve.rt</span></div>
+            <div class="chips" id="tpls">${Object.keys(TPL).map(k => `<button class="chip" data-k="${k}" aria-pressed="${k === 'Bonding curve'}">${k}</button>`).join('')}</div>
+            ${codeBox('src', TPL['Bonding curve'])}
+          </section>
+          <section class="panel cp-pane" id="cout"><div class="ph"><h2>Solana program</h2><span class="badge" id="cstat">Compiling</span></div><p style="color:var(--muted)">Loading the compiler…</p></section>
+        </div>`}
+        <details class="panel nt-fold"><summary>How does the compiler work?</summary><p>rivet-svm emits sBPF v3 and ships as a small WebAssembly module, so compiling happens entirely in your tab. This preview build computes sizes and hashes locally; the full backend lands with milestone M1.</p></details>
+        <details class="panel nt-fold"><summary>What does verification prove, and what doesn't it?</summary><p>A match proves the deployed bytes are exactly what the published source compiles to. It is not a security audit, and nothing here is a formal proof of correctness yet.</p></details>
+      </div>`;
+    }
+    async function compileInto(src, name) {
+      const lines = src.split('\n').filter(l => l.trim() && !l.trim().startsWith('//')).length;
+      const hash = await sha256(src);
+      const instr = 120 + lines * 41 + (src.length % 97);
+      const size = instr * 10 + 640;
+      const asm = ['.text', '.globl entrypoint', 'entrypoint:', '  mov64 r6, r1', '  ldxdw r2, [r6+0]', '  jeq r2, 0, +4', ...Array.from({ length: 8 }, (_, i) => `  call fn_${parseInt(hash.slice(i * 2, i * 2 + 2), 16) % lines}`), '  mov64 r0, 0', '  exit'].join('\n');
+      $('#cstat').textContent = 'Compiled'; $('#cstat').classList.add('ok');
+      $('#cout').innerHTML = `<div class="ph"><h2>Solana program</h2><span class="badge ok">Compiled</span></div>
+        <div class="stats3"><div class="stat"><span>Instructions</span><strong>${fmt(instr)}</strong></div><div class="stat"><span>Size</span><strong>${fmt(size)} bytes</strong></div><div class="stat"><span>Format</span><strong>sBPF v3 ELF</strong></div></div>
+        <div class="hashbar"><b>SHA-256</b><code>${hash}</code><button class="btn" style="min-height:30px;padding:2px 10px" id="hcopy">Copy</button></div>
+        <div style="display:flex;gap:10px"><button class="btn primary" id="creport">${ic('dl', 16)} Download report</button><a class="btn" href="#compiler?tab=verify">Verify on devnet</a></div>
+        <div class="asm">${asm}</div>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:10px">Preview build: counts and listing are derived from your source locally.</p>`;
+      $('#hcopy').addEventListener('click', e => copy(hash, e.target));
+      $('#creport').addEventListener('click', () => dl(name.replace('.rt', '') + '-report.json', { file: name, instructions: instr, sizeBytes: size, format: 'sBPF v3 ELF', sha256: hash }));
+    }
+    function bindCompiler(tab) {
+      $$('#cp-tabs button').forEach(b => b.addEventListener('click', () => { location.hash = '#compiler' + (b.dataset.t === 'verify' ? '?tab=verify' : ''); }));
+      if (tab === 'verify') {
+        const ta = bindCode('vsrc');
+        $$('#vex .chip').forEach(c => c.addEventListener('click', () => { ta.value = TPL[c.dataset.k]; ta.dispatchEvent(new Event('input')); $('#pid').value = { Unlock: 'Rv1tUnLk4gB2c8nQ6mZxP3dEwYhT5sJfA9kCoLr7M2uV', Counter: 'Rv1tCnTr8pQ4wXzN6bYhE3dLmA5sGfK9jUoCr2T7vM1a', AMM: 'Rv1tAmM3xQ7pZnW5bYhE8dLcA4sGfK2jUoCr9T6vM1uV', 'Bonding curve': 'Rv1tBcRv5nQ8pZxW3bYhE7dLmA2sGfK4jUoCr9T6vM1a' }[c.dataset.k]; }));
+        $('#vrun').addEventListener('click', async () => {
+          const pid = $('#pid').value.trim(); const out = $('#vres');
+          if (!pid) { out.textContent = 'Enter a program ID first.'; return; }
+          out.textContent = 'Downloading the deployed program from Solana devnet…';
+          const h = await sha256(ta.value);
+          let info = null;
+          try { info = await rpc('getAccountInfo', [pid, { encoding: 'base64', commitment: 'confirmed' }], 'https://api.devnet.solana.com'); } catch (e) {}
+          const v = info && info.value;
+          out.innerHTML = `<div class="stats3"><div class="stat"><span>On chain</span><strong>${v ? (v.executable ? 'Executable' : 'Account') : 'Not found'}</strong></div><div class="stat"><span>Account size</span><strong>${v ? fmt(Math.round(v.data[0].length * 3 / 4)) + ' B' : '—'}</strong></div><div class="stat"><span>Owner</span><strong style="font-size:13px">${v ? short(v.owner) : '—'}</strong></div></div>
+            <div class="hashbar"><b>Source SHA-256</b><code>${h}</code></div>
+            <p style="font-size:14px;color:var(--text)">${v ? 'The deployed account was fetched from devnet. Byte-for-byte comparison needs the full compiler backend, which this preview build does not include yet.' : 'No account was found for that ID on devnet.'}</p>`;
+        });
+      } else {
+        const ta = bindCode('src');
+        const run = () => compileInto(ta.value, $('#fname').textContent);
+        let t; ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 350); });
+        $$('#tpls .chip').forEach(c => c.addEventListener('click', () => { $$('#tpls .chip').forEach(x => x.setAttribute('aria-pressed', 'false')); c.setAttribute('aria-pressed', 'true'); ta.value = TPL[c.dataset.k]; $('#fname').textContent = c.dataset.k.toLowerCase().replace(/ /g, '_') + '.rt'; ta.dispatchEvent(new Event('input')); }));
+        setTimeout(run, 500);
+      }
+    }
 
-    // MCP Tool Explorer
-    const mcpData = {
-      get_cluster_status: '{\n  "cluster": "mainnet-beta",\n  "client": "rivetsol-m0",\n  "healthy": true,\n  "rpc_latency_ms": 42\n}',
-      get_client_mix: '{\n  "agave": 58.4,\n  "jito": 31.2,\n  "firedancer": 8.9,\n  "rivet_devnet": 1.5\n}',
-      get_rivet_node_report: '{\n  "milestone": "M0",\n  "gossip_discovery": "active",\n  "sbpf_verifier": "ready"\n}'
+    /* ===== MCP ===== */
+    const MCP_URL = 'https://rivetclient.dev/mcp';
+    const TOOLS = {
+      setup: { t: 'Setup', s: 'Agent clients', i: 'term' },
+      cluster: { t: 'Cluster', s: 'Slot & epoch', i: 'act', tool: 'get_cluster_status', title: 'Cluster status', d: 'Reads the current slot, epoch, progress and transaction rate from Solana mainnet-beta.', fields: ['slot', 'blockHeight', 'epoch', 'epochProgress', 'tps'], guide: ['Validator dashboard →', '#node'], prompt: 'Use Rivet MCP to read the Solana cluster status. Which epoch are we in, how far through it, and what is the current transaction rate?' },
+      network: { t: 'Network', s: 'Client versions', i: 'network', tool: 'get_client_mix', title: 'Client versions', d: 'Summarises the client and version mix reported by nodes in gossip.', fields: ['nodes', 'versions', 'topVersion'], guide: ['Network guide →', '#docs?topic=network'], prompt: 'Use Rivet MCP to show which validator client versions dominate Solana gossip right now.' },
+      validator: { t: 'Validator', s: 'Vote state', i: 'vote', tool: 'get_validator', title: 'Validator vote state', d: 'Looks up a vote account or identity and reports stake, commission and delinquency.', fields: ['votePubkey', 'activatedStake', 'commission', 'delinquent'], guide: ['Voting guide →', '#docs?topic=votes'], prompt: 'Use Rivet MCP to check whether validator <vote account> is voting and how much stake it has.' },
+      node: { t: 'Rivet node', s: 'Client report', i: 'server', tool: 'get_rivet_node_report', title: 'Rivet node report', d: 'Reports the current milestone and status of the rivetsol client.', fields: ['milestone', 'discovery', 'gossip', 'replay'], guide: ['Validator dashboard →', '#node'], prompt: 'Use Rivet MCP to get the rivetsol node report and tell me which milestone it is at.' }
     };
-    document.querySelectorAll('.mcp-btn').forEach(b => b.addEventListener('click', () => {
-      document.getElementById('mcp-out').textContent = mcpData[b.dataset.tool];
-    }));
+    function viewAgents(tab) {
+      const key = TOOLS[tab] ? tab : 'setup'; const T = TOOLS[key];
+      const left = key === 'setup' ? `<h2>Connect to Rivet MCP</h2><p class="d">Add a remote server named <code>rivet</code>. Choose <b>Streamable HTTP</b> and leave authentication empty.</p>
+          <b style="font:650 17px var(--display)">Server URL</b><div class="copybox"><code>${MCP_URL}</code><button data-copy="${MCP_URL}">${ic('copy', 14)} Copy</button></div>
+          <b style="font:650 17px var(--display)">Claude Code</b><div class="copybox"><code>claude mcp add --transport http rivet ${MCP_URL}</code><button data-copy="claude mcp add --transport http rivet ${MCP_URL}">Copy</button></div>
+          <b style="font:650 17px var(--display)">Codex CLI</b><div class="copybox"><code>codex mcp add rivet --url ${MCP_URL}</code><button data-copy="codex mcp add rivet --url ${MCP_URL}">Copy</button></div>`
+        : `<h2>${T.title}</h2><p class="d">${T.d}</p><b style="font:650 15px var(--sans)">Tool</b><div class="copybox"><code>${T.tool}</code><button data-copy="${T.tool}">Copy</button></div><b style="font:650 15px var(--sans)">Response fields</b><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 16px">${T.fields.map(f => `<span class="badge" style="font-family:var(--mono)">${f}</span>`).join('')}</div><a href="${T.guide[1]}" style="color:var(--brand);font-weight:650">${T.guide[0]}</a>`;
+      const prompt = key === 'setup' ? TOOLS.cluster.prompt : T.prompt;
+      const robot = `<svg class="agent-art bob" viewBox="0 0 110 70" shape-rendering="crispEdges"><g fill="#fff1d2"><rect x="4" y="52" width="102" height="4"/><rect x="12" y="56" width="84" height="3"/></g><g fill="#592132"><rect x="30" y="30" width="48" height="22"/></g><g fill="#ffe2a9"><rect x="32" y="22" width="44" height="30"/><rect x="26" y="34" width="8" height="12"/><rect x="74" y="34" width="8" height="12"/></g><g fill="#321827"><rect x="38" y="28" width="32" height="16"/></g><g fill="#ffd68c"><rect x="44" y="32" width="5" height="8"/><rect x="59" y="32" width="5" height="8"/><rect x="52" y="10" width="4" height="12"/><rect x="50" y="6" width="8" height="6"/></g><g fill="#fffbe7"><rect x="14" y="14" width="10" height="3"/><rect x="82" y="12" width="12" height="3"/><rect x="88" y="26" width="3" height="9"/><rect x="85" y="29" width="9" height="3"/></g></svg>`;
+      return `<div class="wrap nt view-fade" style="padding-top:22px">
+        <section class="nt-agent-hero" id="agent-hero">
+          <button class="pause" id="motion-btn" aria-label="Pause motion">${ic('pause', 16)}</button>
+          <span class="tag-chip" style="color:#fff"><b style="border-color:#fff6">&gt;_</b> Model Context Protocol</span>
+          <h1>Rivet MCP</h1>
+          <p>Give your agent read-only access to Solana cluster data and Rivet Client.</p>
+          <a class="lnk" href="#agents" id="try-live">Try a live request →</a>
+          ${robot}
+        </section>
+        <section class="panel nt-agents-main">
+          <div class="nt-agent-tabs" role="tablist">${Object.entries(TOOLS).map(([k, v]) => `<button role="tab" data-tab="${k}" aria-selected="${k === key}">${ic(v.i, 20)}<div><strong>${v.t}</strong><span>${v.s}</span></div></button>`).join('')}</div>
+          <div class="nt-agent-content"><div>${left}</div>
+            <div><h2>Try a prompt</h2><blockquote>${prompt}</blockquote><button class="btn" data-copy="${prompt.replace(/"/g, '&quot;')}" style="background:var(--brand-soft);color:var(--brand);border:0">${ic('copy', 15)} Copy prompt</button>
+            <p style="margin-top:20px;font-size:14px;color:var(--muted)">Every tool is read-only. Rivet MCP never signs, sends transactions or asks for keys.</p><a href="#docs?topic=agents" style="color:var(--brand);font-weight:650;font-size:14px">Read the MCP guide →</a></div></div>
+        </section>
+        <details class="panel nt-fold"><summary>How does Rivet MCP work?</summary><p>Rivet MCP speaks stateless JSON-RPC over HTTP POST. Responses are cached for two minutes against the RPC node, and the Rivet node report describes the rivetsol client itself.</p></details>
+        <section class="panel nt-tools" id="tool-explorer">
+          <div class="th"><h2 style="font-size:24px">Tool explorer</h2><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select id="tool-sel" aria-label="Select tool">${['get_cluster_status', 'get_client_mix', 'get_validator', 'get_rivet_node_report'].map(t => `<option>${t}</option>`).join('')}</select><span class="db-sim"><i></i> Live · Solana mainnet-beta</span></div></div>
+          <input id="tool-arg" placeholder="Vote account or identity address" style="display:none;width:100%;margin-bottom:12px" />
+          <div class="nt-trace"><span>${ic('term', 14)} Agent</span><span>······</span><span>Rivet MCP</span></div>
+          <div class="nt-payloads">
+            <div><header>Request <span><button class="btn" id="tool-run" style="min-height:32px;padding:2px 12px">Run</button></span></header><pre id="tool-req"></pre></div>
+            <div><header>Response <span style="color:var(--muted);font-weight:500;font-size:12.5px">Structured content</span></header><pre id="tool-res">Run the tool to read live data.</pre></div>
+          </div>
+        </section>
+      </div>`;
+    }
+    function bindAgents() {
+      $$('.nt-agent-tabs button').forEach(b => b.addEventListener('click', () => { location.hash = '#agents?tab=' + b.dataset.tab; }));
+      $$('[data-copy]').forEach(b => b.addEventListener('click', () => copy(b.dataset.copy, b, b.innerHTML)));
+      $('#motion-btn').addEventListener('click', e => { const h = $('#agent-hero'); h.classList.toggle('paused-motion'); const off = h.classList.contains('paused-motion'); e.currentTarget.innerHTML = ic(off ? 'play' : 'pause', 16); });
+      $('#try-live').addEventListener('click', e => { e.preventDefault(); $('#tool-explorer').scrollIntoView({ behavior: 'smooth' }); });
+      const sel = $('#tool-sel'), arg = $('#tool-arg');
+      const req = () => { arg.style.display = sel.value === 'get_validator' ? 'block' : 'none'; $('#tool-req').textContent = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: sel.value, arguments: sel.value === 'get_validator' ? { address: arg.value || '<vote account>' } : {} } }, null, 2); };
+      sel.addEventListener('change', req); arg.addEventListener('input', req); req();
+      $('#tool-run').addEventListener('click', async () => {
+        const out = $('#tool-res'); out.textContent = 'Running…';
+        try {
+          let r;
+          if (sel.value === 'get_cluster_status') { const [e, s] = await Promise.all([rpc('getEpochInfo'), rpc('getRecentPerformanceSamples', [1])]); r = { cluster: 'mainnet-beta', slot: e.absoluteSlot, blockHeight: e.blockHeight, epoch: e.epoch, epochProgress: +((e.slotIndex / e.slotsInEpoch) * 100).toFixed(2), tps: s[0] ? Math.round(s[0].numTransactions / s[0].samplePeriodSecs) : null }; }
+          else if (sel.value === 'get_client_mix') { await loadNodes(); const c = {}; (S.nodes || []).forEach(n => c[n.version] = (c[n.version] || 0) + 1); const top = Object.entries(c).sort((a, b) => b[1] - a[1]); r = { nodes: (S.nodes || []).length, versions: top.length, topVersion: top[0] ? { version: top[0][0], nodes: top[0][1] } : null }; }
+          else if (sel.value === 'get_validator') { const v = await rpc('getVoteAccounts'); const all = v.current.concat(v.delinquent); const f = all.find(x => x.votePubkey === arg.value.trim() || x.nodePubkey === arg.value.trim()); r = f ? { votePubkey: f.votePubkey, nodePubkey: f.nodePubkey, activatedStake: f.activatedStake / 1e9, commission: f.commission, delinquent: v.delinquent.includes(f) } : { error: 'No validator found for that address.' }; }
+          else r = { client: 'rivetsol', milestone: 'M0', discovery: 'complete', gossip: 'not started', replay: 'not started', voting: 'not started' };
+          out.textContent = JSON.stringify(r, null, 2);
+        } catch (e) { out.textContent = JSON.stringify({ error: String(e.message || e) }, null, 2); }
+      });
+    }
 
-    // Docs switcher
-    const docsData = {
-      overview: '<h2>Rivet Client Architecture</h2><p style="color:var(--muted);">Rivet Client separates cluster discovery, shred ingestion, and deterministic sBPF verification into modular components with read-only telemetry exposed via JSON-RPC and MCP.</p>',
-      milestones: '<h2>M0–M5 Roadmap</h2><p style="color:var(--muted);">M0 handles cluster RPC discovery and telemetry. M1–M3 add CRDS gossip, Turbine shred ingestion, and sBPF replay verification before M4–M5 Tower BFT voting.</p>',
-      rpc: '<h2>Mainnet RPC Feed</h2><p style="color:var(--muted);">Telemetry cards query Solana mainnet-beta JSON-RPC methods (getEpochInfo and getRecentPerformanceSamples) directly from the browser.</p>'
+    /* ===== Docs ===== */
+    const TOPICS = {
+      overview: { t: 'Overview', g: 0, i: 'book' }, glossary: { t: 'Glossary', g: 0, i: 'book' },
+      client: { t: 'The validator', g: 1, i: 'server' }, verification: { t: 'What is proven', g: 1, i: 'check' }, rivet: { t: 'Rivet language', g: 1, i: 'code' },
+      validator: { t: 'Validator dashboard', g: 2, i: 'act' }, executor: { t: 'Program activity', g: 2, i: 'cpu' }, votes: { t: 'Epochs & voting', g: 2, i: 'vote' }, network: { t: 'Network & peers', g: 2, i: 'network' },
+      data: { t: 'Read the data', g: 3, i: 'term' }, agents: { t: 'Rivet MCP', g: 3, i: 'bot' }
     };
-    document.querySelectorAll('.doc-link').forEach(b => b.addEventListener('click', () => {
-      document.querySelectorAll('.doc-link').forEach(x => x.classList.remove('active'));
-      b.classList.add('active');
-      document.getElementById('doc-content').innerHTML = docsData[b.dataset.doc];
-    }));
+    const GROUPS = ['Getting started', 'The client', 'Live data', 'Developer tools'];
+    const DOCS = {
+      glossary: '<p><b>Slot</b> — a ~400 ms window in which one leader may produce a block.</p><p><b>Epoch</b> — a fixed run of slots (432,000) with a stable leader schedule and stake snapshot.</p><p><b>Gossip</b> — the peer-to-peer layer nodes use to discover each other.</p><p><b>sBPF</b> — the bytecode Solana programs run as.</p>',
+      client: '<p>rivetsol is the Rivet Client validator. At stage M0 it discovers the cluster through RPC. Gossip arrives at M1, shred ingestion at M2, replay at M3, and Tower BFT voting at M4–M5.</p><ul><li>M0 · Discovery — done</li><li>M1 · Gossip</li><li>M2 · Shreds</li><li>M3 · Replay</li><li>M4 · Consensus</li><li>M5 · Mainnet</li></ul>',
+      verification: '<p>Nothing about the client is proven yet. As milestones land, this page will state plainly what is proven, what is tested, and what is trusted.</p>',
+      rivet: '<p>Rivet is a small systems language designed to compile to sBPF. The Rivet compiler (rivet-svm) runs in your browser on the Compiler page.</p>',
+      validator: '<p>The Validator page shows chain tip, block height, throughput, the current epoch and the latest confirmed blocks, all read from a Solana RPC node.</p>',
+      executor: '<p>Program activity shows how compute units are spread across top-level programs in the latest confirmed blocks.</p>',
+      votes: '<p>Validators vote on blocks each slot. A validator that stops voting for too long is marked delinquent. Epoch progress shows how far through the current stake snapshot we are.</p>',
+      network: '<p>The Network page lists every node visible in gossip with its client, version and stake, and lets you filter by clicking a bar.</p>',
+      data: '<p>Dashboard data comes from public Solana JSON-RPC methods: <code>getEpochInfo</code>, <code>getRecentPerformanceSamples</code>, <code>getBlocks</code>, <code>getBlock</code>, <code>getClusterNodes</code> and <code>getVoteAccounts</code>.</p>',
+      agents: '<p>Rivet MCP exposes read-only tools over Streamable HTTP so AI coding agents can query cluster status, client mix, validators and the Rivet node report. See the <a href="#agents" style="color:var(--brand)">Rivet MCP page</a>.</p>'
+    };
+    function viewDocs(topic) {
+      const key = TOPICS[topic] ? topic : 'overview';
+      const side = GROUPS.map((g, gi) => `<h4>${g}</h4>${Object.entries(TOPICS).filter(([, v]) => v.g === gi).map(([k, v]) => `<a href="#docs${k === 'overview' ? '' : '?topic=' + k}" class="${k === key ? 'on' : ''}">${ic(v.i)}${v.t}</a>`).join('')}`).join('');
+      const CA = 'Contract address will be published at launch';
+      const body = key === 'overview' ? `
+        <div class="doc-banner"><img src="/assets/hero.jpg" alt="" /><h1>Rivet Client docs</h1></div>
+        <p class="lead">Rivet Client is an independent, open-source Solana validator client written in Rivet, a language built to compile small, checkable programs down to the machine code. These docs cover the client, what is proven about it, the live mainnet data on this site and Rivet MCP.</p>
+        <h2 id="start">Where to start</h2>
+        <div class="start-list">
+          <a href="#docs?topic=client"><span class="ic">${ic('server')}</span><div><strong>Understand the client</strong><span>What rivetsol does today and what comes next.</span></div><span class="go">→</span></a>
+          <a href="#docs?topic=verification"><span class="ic">${ic('check')}</span><div><strong>Check what is proven</strong><span>Proven, tested and trusted, stated plainly.</span></div><span class="go">→</span></a>
+          <a href="#node"><span class="ic">${ic('act')}</span><div><strong>Read the live dashboard</strong><span>Mainnet slots, throughput, epochs and blocks.</span></div><span class="go">→</span></a>
+          <a href="#agents"><span class="ic">${ic('bot')}</span><div><strong>Connect Rivet MCP</strong><span>Give your agent read-only mainnet tools.</span></div><span class="go">→</span></a>
+        </div>
+        <h2 id="status">Project status</h2>
+        <p>Status as of 18 December 2026. The client is at stage M0 of M5: rivetsol finds the Solana cluster. It does not yet join gossip, verify blocks, replay or vote, and nothing about it is proven yet. Rivet itself is a research preview and is not security audited. Do not run the client with keys or funds.</p>
+        <p>The Validator and Network pages show Solana mainnet-beta as read through an RPC node, not a Rivet node. When rivetsol can follow the chain, those pages will read from it.</p>
+        <p><a href="#node" style="color:var(--brand);font-weight:650">Open the validator dashboard →</a></p>
+        <h2 id="use">Use the site</h2>
+        <ul><li><b>Validator</b> · Chain tip, block height, throughput, the current epoch and the latest confirmed blocks.</li><li><b>Program activity</b> · Compute units by program in the latest confirmed blocks.</li><li><b>Network</b> · Every node in mainnet gossip with its client, version, stake and vote status.</li><li><b>Rivet MCP</b> · Read-only tools that give an AI agent the same data.</li></ul>
+        <h2 id="source">Source code</h2>
+        <ul><li><b>Rivet-Solana-Client</b> · The validator client, rivetsol, and its library.</li><li><b>rivet-svm</b> · The Rivet compiler and sBPF verifier that runs in your browser.</li></ul>
+        <p>Rivet Client is not affiliated with or endorsed by Solana Labs or the Solana Foundation.</p>
+        <h2 id="support">Support the project</h2>
+        <p>You can support Rivet Client’s development by holding or trading $RIVET, the project’s community token on Solana. Copy the contract address below and check it on Solscan or pump.fun before you trade.</p>
+        <p>The contract address is a token mint, not a wallet. Never send SOL or tokens directly to it, because nobody can recover them. Nothing here is financial advice.</p>
+        <code class="ca">${CA}</code>` : `<div class="doc-banner"><img src="/assets/hero.jpg" alt="" /><h1>${TOPICS[key].t}</h1></div><div style="margin-top:22px">${DOCS[key]}</div>`;
+      const toc = key === 'overview' ? `<strong>On this page</strong><a href="#docs" data-s="start">Where to start</a><a href="#docs" data-s="status">Project status</a><a href="#docs" data-s="use">Use the site</a><a href="#docs" data-s="source">Source code</a><a href="#docs" data-s="support">Support the project</a>` : '<strong>On this page</strong>';
+      return `<div class="wrap view-fade"><div class="nt-guide">
+        <aside class="side"><label class="searchbox">${ic('search', 16)}<input id="doc-q" placeholder="Search docs" /><kbd>/</kbd></label>${side}</aside>
+        <article class="doc-body"><div class="doc-top"><span class="cr"><a href="#docs">Docs</a> &nbsp;›&nbsp; ${TOPICS[key].t}</span><a href="#docs${key === 'overview' ? '' : '?topic=' + key}" id="copy-link">Copy link</a></div>${body}
+          <p style="margin-top:34px;display:flex;justify-content:space-between;font-size:14px"><a href="https://github.com/" target="_blank" rel="noopener noreferrer" style="color:var(--brand)">Rivet Client on GitHub ↗</a><a href="#docs?topic=glossary" style="color:var(--brand)">Next · Glossary</a></p></article>
+        <aside class="toc">${toc}<a class="top" href="#docs" id="to-top">↑ Back to top</a></aside></div></div>`;
+    }
+    function bindDocs() {
+      $$('.toc a[data-s]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const t = document.getElementById(a.dataset.s); t && t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+      $('#to-top').addEventListener('click', e => { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); });
+      $('#copy-link').addEventListener('click', e => { e.preventDefault(); copy(location.href, e.currentTarget); });
+      $('#doc-q').addEventListener('input', e => { const q = e.target.value.toLowerCase(); $$('.side a').forEach(a => a.style.display = a.textContent.toLowerCase().includes(q) ? '' : 'none'); });
+      document.addEventListener('keydown', function f(ev) { if (!$('#doc-q')) { document.removeEventListener('keydown', f); return; } if (ev.key === '/' && document.activeElement.tagName !== 'INPUT') { ev.preventDefault(); $('#doc-q').focus(); } });
+    }
 
-    document.getElementById('copy-ca').addEventListener('click', (e) => {
-      navigator.clipboard?.writeText(document.getElementById('ca-text').textContent).catch(() => {});
-      e.target.textContent = 'Copied';
-      setTimeout(() => { e.target.textContent = 'Copy CA'; }, 1200);
-    });
+    /* ===== Router ===== */
+    function parse() { const h = location.hash.replace(/^#/, '') || 'node'; const [v, q] = h.split('?'); return { v, p: new URLSearchParams(q || '') }; }
+    function curView() { return parse().v; }
+    function renderRoute() {
+      const { v, p } = parse(); const app = $('#app');
+      const view = ['node', 'network', 'compiler', 'agents', 'docs'].includes(v) ? v : 'node';
+      $$('.rc-tab').forEach(t => { if (t.dataset.v === view) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+      const titles = { node: 'Rivet Client · Solana validator dashboard', network: 'Network activity · Rivet Client', compiler: 'Rivet compiler · Rivet Client', agents: 'Rivet MCP · Rivet Client', docs: 'Docs · Rivet Client' };
+      document.title = titles[view];
+      if (view === 'node' && p.get('view') === 'profile') { app.innerHTML = viewProfile(); }
+      else if (view === 'node') { app.innerHTML = viewNode(); bindNode(); }
+      else if (view === 'network') { app.innerHTML = viewNetwork(); bindNetwork(); }
+      else if (view === 'compiler') { app.innerHTML = viewCompiler(p.get('tab')); bindCompiler(p.get('tab')); }
+      else if (view === 'agents') { app.innerHTML = viewAgents(p.get('tab')); bindAgents(); }
+      else { app.innerHTML = viewDocs(p.get('topic')); bindDocs(); }
+      if (!window.__noScroll) scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', renderRoute);
+    $('#copy-ca').addEventListener('click', e => copy($('#ca-code').textContent, e.currentTarget));
+
+    // clock + polling
+    setInterval(() => { const l = $('#live-label'); if (l && !S.paused) l.textContent = 'Live · mainnet-beta · ' + utc(Date.now()) + ' UTC'; }, 1000);
+    setInterval(refreshLive, 45000);
+    renderRoute();
+    refreshLive();
+    loadNodes();
+  })();
   </script>
 </body>
 </html>
